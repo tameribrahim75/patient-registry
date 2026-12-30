@@ -185,7 +185,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.7 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.8 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1973,6 +1973,7 @@ function qLoad(){
       var o = {};
       for (var k in r) o[k] = r[k];
       var p = r.by_short ? byShort[r.patient_id] : byId[r.patient_id];
+      o.p_id = p ? p.patient_id : '';
       o.p_name = p ? p.name : '';
       o.p_gov = p ? (p.governorate || '') : '';
       o.p_nat = p ? natName(p.nationality_id) : '';
@@ -2085,13 +2086,15 @@ function renderQuery(){
   $('qprint').onclick = function(){
     var h = $('q_printhead');
     if (h) {
-      var n = (QSTATE.result && (QSTATE.result.total != null ? QSTATE.result.total : (QSTATE.result.rows || []).length)) || 0;
-      var parts = (QSTATE.filters || []).map(function(f){
-        var fl = qField(f.k); return (fl ? fl.label : f.k) + ' ' + (f.op || '') + ' ' + (f.v || '');
-      });
+      // the filters are {field, op, value}: reading f.k / f.v printed «undefined»
+      var res = QSTATE.result || {};
+      var n = res.total != null ? res.total : (res.rows || []).length;
+      var shown = Math.min(200, (res.rows || []).length);
       h.innerHTML = '<h2>سجل المرضى — بيان استعلام</h2>' +
-        '<p>' + esc(parts.length ? parts.join(' · ') : 'بدون فلاتر') + '</p>' +
-        '<p>العدد: ' + esc(n) + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
+        '<p>' + esc(qFilterText()) +
+          (QSTATE.g1 ? ' · تجميع: ' + esc(qLabel(QSTATE.g1)) + (QSTATE.g2 ? ' × ' + esc(qLabel(QSTATE.g2)) : '') : '') + '</p>' +
+        '<p>العدد: ' + esc(n) + ' · المطبوع: ' + esc(shown) + ' صفًا' +
+          (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
     }
     printScreen();
   };
@@ -2290,13 +2293,29 @@ function exportDeid(){
   var r = QSTATE.result;
   if (!r) { toast('احسب الاستعلام الأول', true); return; }
   var rows = (r.rows || []);
-  var ids = rows.slice(0, 5000).map(function(row){
+  // a record row is keyed to the patient through p_id: chemotherapy and MDT rows
+  // carry the short number, and using it would give the same patient a second code
+  // (or no code at all) in the research file
+  var ids = [], seen = {};
+  rows.forEach(function(row){
     var isPat = r.base === 'patient';
-    return String(isPat ? row.patient_id : (row.patient_id || row.p_id || ''));
+    var pid = String(isPat ? row.patient_id : (row.p_id || ''));
+    if (pid && !seen[pid]) { seen[pid] = 1; ids.push(pid); }
   });
-  call('deidCodes', { ids: ids }).then(function(d){
-    var codes = (d && d.codes) || {};
-    if (!ids.length) { writeDeid(r, rows, codes); return; }
+  if (!ids.length) { writeDeid(r, rows, {}); return; }
+  // the server takes up to 5000 ids per call, so ask in batches and merge: the old
+  // single call silently cut the export at 5000 rows
+  var batches = [];
+  for (var i = 0; i < ids.length; i += 5000) batches.push(ids.slice(i, i + 5000));
+  var codes = {};
+  batches.reduce(function(chain, batch){
+    return chain.then(function(){
+      return call('deidCodes', { ids: batch }).then(function(d){
+        var got = (d && d.codes) || {};
+        Object.keys(got).forEach(function(k){ codes[k] = got[k]; });
+      });
+    });
+  }, Promise.resolve()).then(function(){
     if (!Object.keys(codes).length) { toast('تعذّر توليد أكواد البحث من السيرفر — لم يُصدَّر شيء', true); return; }
     writeDeid(r, rows, codes);
   }, function(e){
@@ -2315,21 +2334,21 @@ function deidFilterText(){
 function writeDeid(r, rows, codes){
   var out = [];
   var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
-  rows.slice(0, 5000).forEach(function(row){
+  rows.forEach(function(row){
     var isPat = r.base === 'patient';
-    var pid = isPat ? row.patient_id : (row.patient_id || row.p_id || '');
+    var pid = isPat ? row.patient_id : (row.p_id || '');
     var code = codes[String(pid)] || '';
     if (!code) return;                       // never fall back to a reversible code
     out.push([
       code,
-      isPat ? row.age : (row.p_age || row.age || ''),
-      isPat ? natName(row.nationality_id) : '',
+      isPat ? row.age : (row.p_ageBand || ''),
+      isPat ? natName(row.nationality_id) : (row.p_nat || ''),
       isPat ? (row.governorate || '') : (row.p_gov || ''),
       isPat ? (row.tumor || '') : (row.p_tumor || ''),
       isPat ? (row.type || '') : (row.p_type || ''),
       isPat ? (row.disease_id || '') : '',
       isPat ? (row.status_id || '') : (row.p_status || ''),
-      isPat ? '' : (row.kind || row.tab || ''),
+      isPat ? '' : (row.kindLabel || row.kind || ''),
       isPat ? (row.registered_on || '') : (row.date || '')
     ]);
   });
