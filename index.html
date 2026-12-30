@@ -704,6 +704,7 @@ function renderPatient(){
       '<button data-k="chemo">' + ICON.chemo + 'كيماوي</button>' +
       '<button data-k="mdt">' + ICON.mdt + 'MDT</button>' +
     '</div>' +
+    timelineCard(p, r) +
     section('العمليات', r.surgery, 'surgery') +
     section('الباثولوجي', r.pathology, 'pathology') +
     section('الكيماوي', r.chemo, 'chemo') +
@@ -1515,12 +1516,14 @@ function renderSettings(){
       '<h2 style="margin-top:0">المراجعة والحذف</h2>' +
       '<p class="muted">الدور بتاعك: ' + esc(roleName(myRole())) + (STATE.user ? ' · ' + esc(STATE.user) : '') + '</p>' +
       '<button class="ghost" id="pending">بانتظار المراجعة</button>' +
+      '<button class="ghost" id="missing" style="margin-top:10px">البيانات الناقصة</button>' +
       (roleAtLeast('administrator') ? '<button class="ghost" id="users" style="margin-top:10px">المستخدمون</button>' +
         '<button class="ghost" id="trash" style="margin-top:10px">المحذوفون</button>' : '') +
       '</div>' : '') +
     '<div class="card center"><button class="ghost" id="out">خروج</button></div>';
   $('back').onclick = renderHome;
   if ($('pending')) $('pending').onclick = renderPending;
+  if ($('missing')) $('missing').onclick = renderMissing;
   if ($('users')) $('users').onclick = renderUsers;
   if ($('trash')) $('trash').onclick = renderDeleted;
   dbInfo();
@@ -1738,6 +1741,7 @@ function renderQuery(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
     '<button class="link" id="qprint" title="طباعة أو حفظ PDF">🖨</button>' +
+    (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">🔒</button>' : '') +
     '<button class="link" id="qx" title="تصدير النتيجة">⤓</button></div>' +
     '<div class="card">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
@@ -1759,6 +1763,7 @@ function renderQuery(){
 
   $('back').onclick = renderHome;
   $('qx').onclick = function(){ qExport(); };
+  if ($('qdeid')) $('qdeid').onclick = exportDeid;
   $('qprint').onclick = function(){
     var h = $('q_printhead');
     if (h) {
@@ -1955,6 +1960,50 @@ function qExport(){
   toast('تم تصدير نتيجة الاستعلام');
 }
 
+
+/* ---- de-identified export (Editor and above) ----------------------------- */
+function researchCode(pid){
+  var h = 5381, str = String(pid || '');
+  for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+  return 'R-' + ('00000' + (h % 100000)).slice(-5);
+}
+function exportDeid(){
+  var r = QSTATE.result;
+  if (!r) { toast('احسب الاستعلام الأول', true); return; }
+  var rows = (r.rows || []);
+  var out = [];
+  var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
+  rows.slice(0, 5000).forEach(function(row){
+    var isPat = r.base === 'patient';
+    var pid = isPat ? row.patient_id : (row.patient_id || row.p_id || '');
+    var code = researchCode(pid || (row.name || '') + (row.age || ''));
+    out.push([
+      code,
+      isPat ? row.age : (row.p_age || row.age || ''),
+      isPat ? natName(row.nationality_id) : '',
+      isPat ? (row.governorate || '') : (row.p_gov || ''),
+      isPat ? (row.tumor || '') : (row.p_tumor || ''),
+      isPat ? (row.type || '') : (row.p_type || ''),
+      isPat ? (row.disease_id || '') : '',
+      isPat ? (row.status_id || '') : (row.p_status || ''),
+      isPat ? '' : (row.kind || row.tab || ''),
+      isPat ? (row.registered_on || '') : (row.date || '')
+    ]);
+  });
+  var sheets = [
+    { name: 'منزوع الهوية', rows: [
+      ['سجل المرضى — نسخة بحثية منزوعة الهوية'],
+      ['المرجع', 'بدون اسم وبدون رقم ملف؛ كل مريض له كود بحث ثابت'],
+      ['الفلاتر', qFilterText()],
+      ['عدد الصفوف', out.length],
+      ['التاريخ', new Date().toISOString().slice(0, 10)]
+    ] },
+    { name: 'البيانات', rows: [cols].concat(out) }
+  ];
+  downloadBlob(buildXlsx(sheets), 'registry-deidentified-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  toast('تم تصدير نسخة منزوعة الهوية · ' + out.length + ' صف');
+}
+
 function qSaved(){
   try { return JSON.parse(localStorage.getItem('pr_queries') || '[]'); } catch (e) { return []; }
 }
@@ -2095,6 +2144,61 @@ var GUIDE = [
   ]}
 ];
 
+
+
+
+/* ---- timeline for one patient ------------------------------------------- */
+function timelineCard(p, r){
+  var names = { surgery: 'عملية جراحية', pathology: 'باثولوجي', chemo: 'كيماوي', mdt: 'MDT' };
+  var ev = [];
+  ['surgery','pathology','chemo','mdt'].forEach(function(k){
+    (r[k] || []).forEach(function(it){
+      ev.push({ date: it.date || '', kind: names[k], id: it.id || '', notes: it.notes || '' });
+    });
+  });
+  ev.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+  if (!ev.length) return '';
+  var h = '<div class="card"><div class="stattitle">الخط الزمني</div>';
+  ev.forEach(function(e){
+    h += '<div class="rec"><span class="id" dir="ltr">' + esc(e.date || 'بدون تاريخ') + '</span>' +
+      '<span class="muted">' + esc(e.kind) + ' · ' + esc(e.id) + (e.notes ? ' · ' + esc(e.notes) : '') + '</span></div>';
+  });
+  return h + '</div>';
+}
+
+/* ---- missing-data report (data quality) --------------------------------- */
+function renderMissing(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">البيانات الناقصة</div>' +
+    '<button class="link" id="mprint" title="طباعة">🖨</button></div>' +
+    '<div id="mbody"><div class="center pad"><span class="spin"></span></div></div>';
+  $('back').onclick = renderSettings;
+  if ($('mprint')) $('mprint').onclick = printScreen;
+  call('dump', { tab: 'new code' }).then(function(d){
+    var rows = (d && d.rows) || [];
+    var fields = [
+      ['age', 'السن'], ['governorate', 'المحافظة'], ['tumor', 'نوع الورم'],
+      ['type', 'النوع'], ['disease_id', 'تصنيف المرض'], ['status_id', 'الحالة']
+    ];
+    var counts = fields.map(function(f){
+      var miss = rows.filter(function(r){ return !String(r[f[0]] == null ? '' : r[f[0]]).trim(); }).length;
+      return { key: f[0], label: f[1], miss: miss, total: rows.length };
+    });
+    var h = '<div class="card"><div class="stattitle">نسبة التغطية</div><table class="stattable"><tr><th>الحقل</th><th>ناقص</th><th>من</th></tr>' +
+      counts.map(function(c){ return '<tr><td>' + esc(c.label) + '</td><td>' + c.miss.toLocaleString('ar-EG') + '</td><td>' + c.total.toLocaleString('ar-EG') + '</td></tr>'; }).join('') +
+      '</table></div>';
+    var bad = rows.filter(function(r){
+      return fields.some(function(f){ return !String(r[f[0]] == null ? '' : r[f[0]]).trim(); });
+    });
+    h += '<div class="card"><div class="stattitle">مرضى ناقصين (' + bad.length.toLocaleString('ar-EG') + ')</div>' +
+      (bad.length ? bad.slice(0, 200).map(function(r){
+        var miss = fields.filter(function(f){ return !String(r[f[0]] == null ? '' : r[f[0]]).trim(); }).map(function(f){ return f[1]; });
+        return '<div class="rec"><span class="id" dir="ltr">' + esc(r.patient_id) + '</span>' +
+          '<span class="muted">' + esc(r.name || '') + ' · ناقص: ' + esc(miss.join(' · ')) + '</span></div>';
+      }).join('') : '<p class="muted">كل الحقول مكتملة.</p>') +
+      (bad.length > 200 ? '<p class="muted">بيظهر أول ٢٠٠ — استخدم تصدير إكسل للباقي.</p>' : '') + '</div>';
+    $('mbody').innerHTML = h;
+  }).catch(handle);
+}
 
 /* ---- users, pending queue, deleted -------------------------------------- */
 
