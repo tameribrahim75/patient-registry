@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجل المرضى — ملف مراجعة التطبيق 1.2.4</title>
+<style>
+  :root{--ink:#12212e;--mut:#5b6b7a;--line:#dbe3ea;--brand:#0f5c8c;--bg:#f6f9fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",Arial,sans-serif;line-height:1.75;font-size:15px}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 22px 60px}
+  header.top{background:linear-gradient(135deg,#0f5c8c,#1481b8);color:#fff;border-radius:14px;padding:26px 24px}
+  header.top h1{margin:0 0 6px;font-size:26px}
+  header.top p{margin:4px 0;font-size:14px;opacity:.95}
+  nav.toc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0}
+  nav.toc b{color:var(--brand)}
+  nav.toc a{color:var(--ink);text-decoration:none;border-bottom:1px dotted #9fb3c4}
+  nav.toc li{margin:3px 0}
+  section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:16px 0}
+  h2{color:var(--brand);font-size:20px;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid #e8eff4}
+  h3{font-size:16px;margin:18px 0 8px;color:#123c57}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-inline-start:22px}
+  li{margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:right;vertical-align:top}
+  th{background:#eef4f8;color:#123c57;font-weight:700}
+  tr:nth-child(even) td{background:#fbfdfe}
+  code{background:#eef2f6;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px;direction:ltr;display:inline-block}
+  .note{background:#fff8e6;border:1px solid #f0dca6;border-radius:10px;padding:10px 14px;font-size:14px}
+  .ok{background:#eaf7ef;border:1px solid #b9e0c8;border-radius:10px;padding:10px 14px;font-size:14px}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:12px}
+  figure{margin:0;background:#fbfdfe;border:1px solid var(--line);border-radius:10px;padding:10px}
+  figure img{width:100%;height:auto;display:block;border-radius:6px;border:1px solid #e6edf2;background:#fff}
+  figcaption{font-size:12.5px;color:var(--mut);margin-top:8px}
+  .wide{grid-column:1/-1}
+  .arch{display:grid;gap:10px;margin:12px 0}
+  .arch div{border:1px solid #cfe0ec;background:#f3f9fd;border-radius:10px;padding:10px 14px;font-size:14px}
+  .arch span{color:var(--mut);font-size:12.5px;display:block}
+  footer{color:var(--mut);font-size:12.5px;text-align:center;margin-top:22px}
+  @media print{
+    body{background:#fff;font-size:11.5pt}
+    .wrap{max-width:none;padding:0}
+    section{border:none;padding:0;margin:0 0 14px;break-inside:auto}
+    header.top{border-radius:0}
+    nav.toc{break-after:page}
+    h2{break-after:avoid}
+    figure,table,tr,.note,.ok,.arch div{break-inside:avoid}
+    .shots{display:block}
+    .shots::after{content:"";display:block;clear:both}
+    figure{float:right;width:47%;margin:0 0 7mm 5mm}
+    figure img{max-height:100mm;width:auto;max-width:100%}
+    .wide{width:47%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>سجل المرضى — ملف مراجعة التطبيق</h1>
+  <p>الإصدار 1.2.4 · 30 ديسمبر 2026 · اتعمل تحت @Thraksat</p>
+  <p>الغرض من الصفحة: مرجع واحد يشرح التطبيق وبنائه وكل حقول بياناته وصوره، عشان أي مراجع (إنسان أو مساعد ذكي) يفهم التطبيق من غير ما يفتح الكود.</p>
+</header>
+
+<nav class="toc">
+  <b>المحتويات</b>
+  <ol>
+    <li><a href="#s1">ما هو التطبيق وما ليس هو</a></li>
+    <li><a href="#s2">البنية (Architecture) والمكوّنات</a></li>
+    <li><a href="#s3">الشاشات وصورها (بيانات تجريبية)</a></li>
+    <li><a href="#s4">قاموس البيانات — كل متغير ونوعه وقواعده</a></li>
+    <li><a href="#s5">قواعد الترقيم والتحقق</a></li>
+    <li><a href="#s6">التصدير والاستيراد والإحصائيات والاستعلام</a></li>
+    <li><a href="#s7">الخصوصية والنسخ الاحتياطي</a></li>
+    <li><a href="#s8">المعتمد ولم يُنفذ بعد (backlog)</a></li>
+    <li><a href="#s9">حدود البيانات — ما لا تستطيع البيانات الإجابة عنه</a></li>
+  </ol>
+</nav>
+
+<section id="s1">
+  <h2>١. ما هو التطبيق وما ليس هو</h2>
+  <p>تطبيق <b>تسجيل بيانات</b> (data entry) لسجل مرضى أورام، مع مراجعة أولية وإحصائيات واستعلام حر. الواجهة عربية (RTL) بمصطلحات إنجليزية بين قوسين.</p>
+  <ul>
+    <li>البيانات كلها في ملف Google Sheet واحد بنفس تبويبات الملف الأصلي؛ أي إدخال يظهر فورًا في الملف ويمكن تصديره إكسل.</li>
+    <li>نفس الواجهة على الويب (موبايل وكمبيوتر) وعلى ويندوز وماك، وكلها تكتب في نفس القاعدة بنفس كود الدخول.</li>
+    <li>كل جهاز يحتفظ بنسخة محلية للقراءة والبحث والإحصائيات بدون إنترنت، والحفظ يذهب للسيرفر أولًا ثم يُرفع تلقائيًا لو انقطع الاتصال.</li>
+    <li>التطبيق <b>لا</b> يحسب أي مؤشر إكلينيكي (جرعة، مرحلة) ولا يطبق أي بروتوكول علاجي؛ يسجل ما يُدخل فقط.</li>
+    <li>ليس نظام سجلات طبية إلكتروني كامل (EMR)، ولا نظام مواعيد، ولا نظام فواتير.</li>
+  </ul>
+  <div class="ok">كل الصور في هذه الصفحة من <b>سجلات تجريبية (dummy)</b> اتعملت للاختبار. مفيش أي بيانات مريض حقيقي، ولا كود دخول، ولا روابط سيرفر أو معرّفات ملفات.</div>
+</section>
+
+<section id="s2">
+  <h2>٢. البنية (Architecture) والمكوّنات</h2>
+  <div class="arch">
+    <div><b>الواجهة (Front-end)</b> — صفحة واحدة (single-page app) بـ HTML/JS بدون أي مكتبات خارجية، RTL، تعمل في المتصفح كتطبيق ويب تقدّمي (PWA) مع Service Worker للعمل بدون إنترنت.<span>نفس الملف هو أساس نسخ الويندوز والماك.</span></div>
+    <div><b>الخلفية (Back-end)</b> — Google Apps Script منشور كتطبيق ويب، يستقبل أوامر JSON (قراءة، إضافة، تعديل، استيراد) ويتحقق من كود الدخول، ثم يكتب في Google Sheet.<span>لا سيرفر خاص ولا قاعدة بيانات مدفوعة: كل شيء داخل حساب Google الخاص بالباحث.</span></div>
+    <div><b>التخزين</b> — ملف Google Sheet واحد بتبويبات: new code (المرضى)، Surgery، Pathology، chemotherapy، MDT، Nationality، Disease، sum.، _codes، _log.<span>هو نفسه الملف القابل للتصدير والمراجعة اليدوية.</span></div>
+    <div><b>النسخة المحلية (Offline cache)</b> — كل جهاز يخزّن نسخة كاملة (IndexedDB/localStorage) للقراءة والبحث والإحصائيات، مع طابور تغييرات يُرفع عند عودة الاتصال.</div>
+    <div><b>تطبيقات الديسكتوب</b> — غلاف Electron حول نفس الصفحة، لتشغيلها كبرنامج ويندوز (.exe مثبّت أو portable) وماك (نسخة موقّعة ad-hoc).<span>نفس البيانات ونفس كود الدخول، والفرق فقط في التشغيل والطباعة.</span></div>
+  </div>
+  <h3>مسار الحفظ</h3>
+  <ol>
+    <li>المستخدم يملأ النموذج ← التحقق في المتصفح (اسم، سن، تواريخ، تكرار الأرقام).</li>
+    <li>الإرسال للخلفية مع كود الدخول ← تحقق ثانٍ على السيرفر + توليد الأكواد التسلسلية.</li>
+    <li>الكتابة في التبويب المناسب + صف في <code>_log</code> بالتاريخ والوقت والعملية.</li>
+    <li>الرد يحدّث النسخة المحلية على الجهاز؛ لو فشل الاتصال يُحفظ محليًا ويُعاد الإرسال تلقائيًا.</li>
+  </ol>
+</section>
+
+<section id="s3">
+  <h2>٣. الشاشات وصورها (بيانات تجريبية)</h2>
+  <div class="shots">
+    <figure><img src="img/new-patient.png" alt="نموذج مريض جديد"><figcaption>«+ مريض جديد» — الاسم، السن، الجنسية، المحافظة/المنطقة، نوع الورم، النوع، تصنيف المرض. رقم الملف والرقم المختصر يتولّدان تلقائيًا لو تُركا فاضيين.</figcaption></figure>
+    <figure><img src="img/patient.png" alt="شاشة المريض"><figcaption>شاشة المريض — بياناته أعلى الشاشة، وأربع أزرار للسجلات (عملية جراحية، باثولوجي، كيماوي، MDT)، ثم قوائم سجلاته. زر «تعديل» أعلى اليمين.</figcaption></figure>
+    <figure class="wide"><img src="img/stats.png" alt="شاشة الإحصائيات"><figcaption>الإحصائيات — بطاقات: الإجمالي، المسجلون لكل سنة، آخر ١٨ شهر، توزيع الأعمار، نوع الورم، النوع… كل بطاقة تعرض تغطيتها («مسجل عند س من ص»)، والرسم أعمدة HTML وليس صورة. أعلى الشاشة: تصدير إكسل وطباعة/PDF وتحديث.</figcaption></figure>
+    <figure><img src="img/stats-gov.png" alt="بطاقة المحافظة"><figcaption>بطاقة المحافظة/المنطقة داخل الإحصائيات — توزيع المرضى على المحافظات، والمفقود يظهر «غير مسجل».</figcaption></figure>
+    <figure><img src="img/stats-months.png" alt="آخر ١٨ شهر"><figcaption>بطاقة آخر ١٨ شهر — عدد المسجلين في كل شهر.</figcaption></figure>
+    <figure><img src="img/query.png" alt="الاستعلام الحر"><figcaption>«استعلام حر» — اختيار البيانات (المرضى / السجلات)، زر «+ فلتر»، «تجميع حسب»، «وتقسيم تاني»، ثم «احسب». النتيجة تعرض العدد والقائمة.</figcaption></figure>
+    <figure><img src="img/query-filter.png" alt="فلتر وتجميع"><figcaption>فلتر واحد مطبّق (المحافظة يساوي الجيزة) مع تجميع حسب نوع الورم وتقسيم تاني بالجنسية — النتيجة ٩، وتحت النتيجة شرح الفلاتر المستخدمة.</figcaption></figure>
+    <figure><img src="img/query-records.png" alt="نتائج السجلات"><figcaption>استعلام على «السجلات» — النتائج تأتي بحقول المريض مدمجة (الاسم، رقم الملف، السن، المحافظة، الورم).</figcaption></figure>
+    <figure><img src="img/guide.png" alt="دليل الاستخدام"><figcaption>«دليل الاستخدام وتعليمات العمل» — شاشة داخل التطبيق فيها ١٣ قسمًا: النطاق، الأدوار، التشغيل اليومي، ترتيب الإدخال، الترقيم، الخصوصية، حدود البيانات.</figcaption></figure>
+    <figure><img src="img/print.png" alt="طباعة"><figcaption>الطباعة / حفظ PDF — نفس شاشة الإحصائيات بصيغة طباعة (A4) قابلة للحفظ كـ PDF.</figcaption></figure>
+  </div>
+  <div class="note">الشاشات التي لم تُصوّر هنا: شاشة كود الدخول (لا تُنشر)، شاشة الإعدادات ⚙︎ (تغيير الكود، الاستيراد، تحديث القاعدة)، وشاشة البحث. كلها موصوفة في القسم التالي وفي دليل الاستخدام داخل التطبيق.</div>
+</section>
+
+<section id="s4">
+  <h2>٤. قاموس البيانات — كل متغير ونوعه وقواعده</h2>
+  <p>«العمود» هو اسم العمود في Google Sheet، و«الاسم في التطبيق» هو ما يراه المستخدم. «إلزامي» يعني أن التطبيق يمنع الحفظ بدونه.</p>
+
+  <h3>٤.١ تبويب new code (المرضى)</h3>
+  <table>
+    <tr><th>العمود</th><th>الاسم في التطبيق</th><th>النوع</th><th>القيم / الصيغة</th><th>إلزامي</th><th>ملاحظات</th></tr>
+    <tr><td>name</td><td>الاسم بالكامل</td><td>نص</td><td>اسمين على الأقل، ٥ أحرف+</td><td>نعم</td><td>يُكتب كما في الملف الرسمي</td></tr>
+    <tr><td>age</td><td>السن</td><td>رقم</td><td>٠–١٢٠</td><td>لا</td><td>سن عند التسجيل، وليس تاريخ الميلاد</td></tr>
+    <tr><td>short_no</td><td>الرقم المختصر</td><td>نص</td><td><code>001-0000</code></td><td>لا</td><td>يتولد تلقائيًا؛ يُستخدم لربط الكيماوي وMDT</td></tr>
+    <tr><td>patient_id</td><td>رقم الملف</td><td>نص</td><td><code>001-00000-MMYY</code></td><td>لا</td><td>المفتاح الأساسي للمريض، يتولد تلقائيًا</td></tr>
+    <tr><td>nationality_id</td><td>الجنسية</td><td>كود</td><td>من تبويب Nationality (<code>-N01</code> مصر …)</td><td>لا</td><td>قائمة اختيار</td></tr>
+    <tr><td>tumor</td><td>نوع الورم (Tumor)</td><td>كود</td><td>M / B / O / R</td><td>لا</td><td>معنى كل كود يحدده الباحث</td></tr>
+    <tr><td>type</td><td>النوع (Type)</td><td>كود</td><td>MC / MM / FA / FC / D / I / U / TB وتوليفات</td><td>لا</td><td>قائمة من <code>_codes</code></td></tr>
+    <tr><td>disease_id</td><td>تصنيف المرض (Disease)</td><td>كود</td><td><code>-BM</code> (قابلة للتوسيع)</td><td>لا</td><td>قائمة من <code>_codes</code></td></tr>
+    <tr><td>surgery_id</td><td>كود آخر عملية</td><td>نص</td><td><code>-S00001</code></td><td>لا</td><td>يتحدث تلقائيًا عند إضافة عملية</td></tr>
+    <tr><td>pathology_id</td><td>كود آخر باثولوجي</td><td>نص</td><td><code>-P00001</code></td><td>لا</td><td>يتحدث تلقائيًا</td></tr>
+    <tr><td>chemo_id</td><td>كود آخر كيماوي</td><td>نص</td><td><code>-C00001</code></td><td>لا</td><td>يتحدث تلقائيًا</td></tr>
+    <tr><td>status_id</td><td>الحالة (Status)</td><td>كود</td><td><code>-111</code> / <code>-222</code></td><td>لا</td><td>قائمة من <code>_codes</code></td></tr>
+    <tr><td>new_code</td><td>—</td><td>نص</td><td>فاضي</td><td>لا</td><td>عمود أصلي من الملف، غير مستخدم</td></tr>
+    <tr><td>governorate</td><td>المحافظة / المنطقة</td><td>نص</td><td>٢٧ محافظة + «خارج مصر»</td><td>لا</td><td>يُخزن بالاسم العربي</td></tr>
+  </table>
+
+  <h3>٤.٢ تبويب Surgery (العمليات)</h3>
+  <table>
+    <tr><th>العمود</th><th>المعنى</th><th>النوع</th><th>إلزامي</th><th>ملاحظات</th></tr>
+    <tr><td>date</td><td>تاريخ العملية</td><td>تاريخ <code>YYYY-MM-DD</code></td><td>لا</td><td>لو تُرك فاضي يُؤخذ تاريخ اليوم</td></tr>
+    <tr><td>Name</td><td>اسم المريض</td><td>نص</td><td>تلقائي</td><td>يُكتب من ملف المريض</td></tr>
+    <tr><td>file number</td><td>رقم الملف</td><td>نص</td><td>تلقائي</td><td>رابط المريض</td></tr>
+    <tr><td>Operation ID</td><td>كود العملية</td><td><code>-S00001</code></td><td>تلقائي</td><td>يتولد عند الحفظ</td></tr>
+    <tr><td>notes</td><td>ملاحظات</td><td>نص حر</td><td>لا</td><td>اختياري</td></tr>
+  </table>
+
+  <h3>٤.٣ تبويب Pathology (الباثولوجي)</h3>
+  <table>
+    <tr><th>العمود</th><th>المعنى</th><th>النوع</th><th>إلزامي</th><th>ملاحظات</th></tr>
+    <tr><td>name</td><td>اسم المريض</td><td>نص</td><td>تلقائي</td><td></td></tr>
+    <tr><td>file number</td><td>رقم الملف</td><td>نص</td><td>تلقائي</td><td>رابط المريض</td></tr>
+    <tr><td>path_full</td><td>الكود الكامل</td><td><code>-P00001/1</code></td><td>تلقائي</td><td>الكود + الرقم الفرعي</td></tr>
+    <tr><td>Pathology ID</td><td>كود الباثولوجي</td><td><code>-P00001</code></td><td>تلقائي</td><td></td></tr>
+    <tr><td>#</td><td>الرقم الفرعي</td><td>رقم ١–٩٩</td><td>لا</td><td>الافتراضي ١</td></tr>
+    <tr><td>Tumor</td><td>نوع الورم</td><td>كود</td><td>نعم</td><td>يأتي افتراضيًا من نوع ورم المريض</td></tr>
+    <tr><td>Type</td><td>النوع</td><td>كود</td><td>لا</td><td></td></tr>
+    <tr><td>Lab</td><td>المعمل</td><td>كود</td><td>لا</td><td>قائمة معامل من <code>_codes</code></td></tr>
+    <tr><td>notes</td><td>ملاحظات</td><td>نص حر</td><td>لا</td><td></td></tr>
+    <tr><td>—</td><td>التاريخ</td><td>—</td><td>—</td><td>لا يوجد تاريخ للباثولوجي في التطبيق (حد معروف)</td></tr>
+  </table>
+
+  <h3>٤.٤ تبويب chemotherapy (الكيماوي)</h3>
+  <table>
+    <tr><th>العمود</th><th>المعنى</th><th>النوع</th><th>إلزامي</th><th>ملاحظات</th></tr>
+    <tr><td>date</td><td>تاريخ الجلسة</td><td>تاريخ</td><td>لا</td><td>الافتراضي اليوم</td></tr>
+    <tr><td>name</td><td>اسم المريض</td><td>نص</td><td>تلقائي</td><td></td></tr>
+    <tr><td>short_no</td><td>الرقم المختصر</td><td>نص</td><td>تلقائي</td><td>الربط هنا بالرقم المختصر لا برقم الملف</td></tr>
+    <tr><td>CTH.Code</td><td>الكود الكامل</td><td><code>-C00001/1</code></td><td>تلقائي</td><td></td></tr>
+    <tr><td>chemo_id</td><td>كود الكيماوي</td><td><code>-C00001</code></td><td>تلقائي</td><td></td></tr>
+    <tr><td>#</td><td>رقم الجلسة</td><td>رقم ١–٩٩</td><td>لا</td><td>الافتراضي ١</td></tr>
+  </table>
+
+  <h3>٤.٥ تبويب MDT</h3>
+  <table>
+    <tr><th>العمود</th><th>المعنى</th><th>النوع</th><th>إلزامي</th><th>ملاحظات</th></tr>
+    <tr><td>date</td><td>تاريخ الجلسة</td><td>تاريخ</td><td>لا</td><td>الافتراضي اليوم</td></tr>
+    <tr><td>الاسم</td><td>اسم المريض</td><td>نص</td><td>تلقائي</td><td></td></tr>
+    <tr><td>short_no</td><td>الرقم المختصر</td><td>نص</td><td>تلقائي</td><td>الربط بالرقم المختصر</td></tr>
+    <tr><td>MDT ID</td><td>الكود الكامل</td><td><code>-B00001/S/1</code></td><td>تلقائي</td><td></td></tr>
+    <tr><td>mdt_id</td><td>كود MDT</td><td><code>-B00001</code></td><td>تلقائي</td><td></td></tr>
+    <tr><td>#</td><td>رقم الجلسة</td><td>رقم ١–٩٩</td><td>لا</td><td></td></tr>
+  </table>
+
+  <h3>٤.٦ التبويبات المساندة</h3>
+  <table>
+    <tr><th>التبويب</th><th>الأعمدة</th><th>الاستخدام</th></tr>
+    <tr><td>Nationality</td><td>country, Nationality ID</td><td>قائمة الجنسيات وأكوادها</td></tr>
+    <tr><td>Disease</td><td>Name, file number, Disease</td><td>من الملف الأصلي؛ التطبيق لا يكتب فيه</td></tr>
+    <tr><td>sum.</td><td>#, الاسم, code</td><td>حالات بدون رقم ملف (زر «+ حالة بدون رقم ملف»)</td></tr>
+    <tr><td>_codes</td><td>list, code, label_ar, label_en</td><td>قوائم الاختيار (نوع الورم، النوع، المرض، الحالة، المعمل)</td></tr>
+    <tr><td>_log</td><td>timestamp, action, tab, record_id, patient_id, details</td><td>سجل كل عملية: إضافة مريض، تعديل، سجل جديد، استيراد</td></tr>
+  </table>
+
+  <h3>٤.٧ القيم الافتراضية في <code>_codes</code></h3>
+  <table>
+    <tr><th>القائمة</th><th>القيم</th></tr>
+    <tr><td>نوع الورم (tumor)</td><td>M · B · O · R</td></tr>
+    <tr><td>النوع (type)</td><td>MC · MM · FA · FC · D · I · U · TB · MC/MM · MC/R/MM · FC/FA · FC/I · MM/MM · MC/MC</td></tr>
+    <tr><td>تصنيف المرض (disease)</td><td>-BM</td></tr>
+    <tr><td>الحالة (status)</td><td>-111 · -222</td></tr>
+    <tr><td>المعمل (lab)</td><td>AH · MS · EN · EA · NM · Alfa · El-Borg · Wadi ElNeel · El-Mokhtabar · El-Bolkainy · ElNozha Hos. · DCIS · No P · No File</td></tr>
+    <tr><td>الجنسية (Nationality)</td><td>Egypt -01 · Yemen -02 · Sudan -03 · America -04 · Lebanon -05 · Libya -06 (وقابلة للإضافة)</td></tr>
+  </table>
+  <div class="note">معاني الأكواد الإكلينيكية (M/B/O/R، MC/MM، <code>-111/-222</code>، <code>-BM</code>) <b>يحددها الباحث</b>؛ التطبيق يخزنها كما هي ولا يفسّرها.</div>
+</section>
+
+<section id="s5">
+  <h2>٥. قواعد الترقيم والتحقق</h2>
+  <table>
+    <tr><th>البند</th><th>الصيغة / القاعدة</th><th>ملاحظات</th></tr>
+    <tr><td>رقم الملف</td><td><code>001-&lt;تسلسل ٥ أو ٦ أرقام&gt;-&lt;MMYY&gt;</code></td><td>مثال <code>001-10001-1226</code>، يتولد تلقائيًا</td></tr>
+    <tr><td>الرقم المختصر</td><td><code>001-&lt;تسلسل ٤ أو ٥ أرقام&gt;</code></td><td>مثال <code>001-1001</code></td></tr>
+    <tr><td>كود العملية</td><td><code>-S00001</code></td><td>يتولد من أعلى رقم موجود + ١</td></tr>
+    <tr><td>كود الباثولوجي</td><td><code>-P00001</code> ثم <code>/1</code></td><td>الرقم الفرعي ١–٩٩</td></tr>
+    <tr><td>كود الكيماوي</td><td><code>-C00001</code> ثم <code>/1</code></td><td>الرقم الفرعي ١–٩٩</td></tr>
+    <tr><td>كود MDT</td><td><code>-B00001</code> ثم <code>/S/1</code></td><td>الرقم الفرعي ١–٩٩</td></tr>
+    <tr><td>التحقق</td><td>الاسم ٥ أحرف على الأقل واسمين؛ السن ٠–١٢٠؛ التاريخ <code>YYYY-MM-DD</code>؛ نوع الورم مطلوب في الباثولوجي؛ رقم الملف والرقم المختصر لا يتكرران</td><td>الرسائل تظهر أسفل الحقل قبل الحفظ</td></tr>
+  </table>
+</section>
+
+<section id="s6">
+  <h2>٦. التصدير والاستيراد والإحصائيات والاستعلام</h2>
+  <ul>
+    <li><b>تصدير إكسل</b> من الشاشة الرئيسية: ورقة المرضى وورقة لكل نوع سجلات. أسماء الملفات لاتينية (<code>registry-patients-DATE.xlsx</code>، <code>registry-stats-DATE.xlsx</code>، <code>registry-query-DATE.xlsx</code>) لأن المتصفحات تستبدل الأسماء العربية بـ «download» بدون امتداد.</li>
+    <li><b>الاستيراد</b> من ⚙︎: يقرأ الملف ويعرض «هيتغير:» ثم يسأل «أنفذ ده في الملف؟» قبل أي كتابة. الجديد يُضاف، والموجود يُعدل في الحقول المختلفة فقط، والخانة الفاضية لا تمسح قيمة موجودة، ورقم الملف والرقم المختصر لا يتغيران من الاستيراد.</li>
+    <li><b>الإحصائيات</b>: بطاقات (الإجمالي، المسجلون لكل سنة، آخر ١٨ شهر، توزيع الأعمار، نوع الورم، النوع، الجنسية، المحافظة، تصنيف المرض، الحالة، السجلات حسب النوع، معدل التردد، أكثر ١٠ مرضى) + جداول توفيق (الورم × الفئة العمرية، الورم × السنة، الجنسية × الورم، عدد السجلات × الورم). كل بطاقة تعرض تغطيتها والمفقود يظهر «غير مسجل». الأرقام من النسخة المحلية، فاضغط ⟳ قبل التحليل.</li>
+    <li><b>الاستعلام الحر</b>: البيانات (المرضى / السجلات) + فلاتر (يساوي، يحتوي، أكبر من، أقل من، فاضي، مش فاضي) + تجميع حسب + تقسيم ثانٍ، ثم تصدير أو «حفظ الاستعلام» بالاسم. مجاني بالكامل وداخل التطبيق.</li>
+    <li><b>البحث</b>: يدور في الاسم ورقم الملف والرقم المختصر، ويتجاهل فروق الهمزة والتاء المربوطة والياء، ويرتب بالأقرب.</li>
+  </ul>
+</section>
+
+<section id="s7">
+  <h2>٧. الخصوصية والوصول والنسخ الاحتياطي</h2>
+  <ul>
+    <li>الدخول بكود واحد مشترك، والجلسة ٦ ساعات؛ لا تمييز بين مستخدمين ولا صلاحيات قراءة/كتابة منفصلة (يحدده الباحث).</li>
+    <li>البيانات في Google Sheet على حساب الباحث، والوصول إليه محكوم بحساب Google نفسه ومشاركة الملف.</li>
+    <li>كل جهاز يحتفظ بنسخة محلية كاملة؛ لذلك لا يُستخدم التطبيق على أجهزة مشتركة، ومسح بيانات المتصفح يمسح النسخة المحلية فقط وليس القاعدة.</li>
+    <li>لا يوجد تصدير منزوع الهوية (بدون الاسم ورقم الملف) حتى الآن؛ أي مشاركة خارجية تحتاج تصديرًا منزوع الهوية أو موافقة أخلاقية (يحددها الباحث).</li>
+    <li>النسخ الاحتياطي: Google Sheets يحتفظ بتاريخ الإصدارات (Version history)؛ لا توجد نسخة آلية مجدولة حتى الآن.</li>
+  </ul>
+</section>
+
+<section id="s8">
+  <h2>٨. المعتمد ولم يُنفَّذ بعد (backlog)</h2>
+  <p>هذه البنود معتمدة من الباحث، لكنها <b>ليست</b> في الإصدار 1.2.4، وستُنفَّذ معًا في إصدار واحد:</p>
+  <table>
+    <tr><th>#</th><th>البند</th><th>الوصف المتفق عليه</th><th>الحالة</th></tr>
+    <tr><td>١</td><td>حذف مريض</td><td>«حذف» في شاشة المريض ← تأكيد يعرض الاسم ورقم الملف وعدد السجلات ← حذف ناعم (المريض وسجلاته إلى تبويب <code>_deleted</code> مع وقت الحذف ونسخة كاملة من الصف) ← يُسجل في <code>_log</code> ← شاشة «المحذوفون» للاسترجاع. لا مسح نهائي.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٢</td><td>حذف مجموعة بتصنيف</td><td>من الاستعلام الحر: يختار الفلتر، التطبيق يعرض الأسماء والعدد، تأكيد قوي، ثم حذف ناعم للمجموعة مع استرجاع جماعي.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٣</td><td>تصدير منزوع الهوية</td><td>تصدير بحثي بدون الاسم ورقم الملف، بكود بحثي بديلهم.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٤</td><td>الخانة الفاضية تفضل فاضية</td><td>إلغاء القيم الافتراضية عند الحفظ (مثل الجنسية مصر) عشان الإحصائيات متتحسبش غلط.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٥</td><td>نسخة احتياطية يومية</td><td>نسخة تلقائية يومية من الملف على Drive.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٦</td><td>كود دخول لكل شخص</td><td>كود منفصل لكل مستخدم عشان <code>_log</code> يوضح مين سجّل إيه.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٧</td><td>جدول زمني لكل مريض</td><td>خط زمني للأحداث بالتواريخ (تحليل المتابعة والبقاء).</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٨</td><td>وصف الأكواد + قفل رقم الملف</td><td>وصف لكل كود طبي، ومنع تغيير رقم الملف بعد إنشائه.</td><td>معتمد، لم يُنفذ</td></tr>
+    <tr><td>٩</td><td>تقرير البيانات الناقصة</td><td>شاشة تعرض الحقول الناقصة لكل مريض/سجل لمراجعة الجودة.</td><td>معتمد، لم يُنفذ</td></tr>
+  </table>
+</section>
+
+<section id="s9">
+  <h2>٩. حدود البيانات — ما لا تستطيع البيانات الإجابة عنه</h2>
+  <p>مهم لمنهجية البحث: أي سؤال يحتاج حقلًا غير موجود يجب أن يُذكر كقيد (limitation) أو يُضاف الحقل للتطبيق أولًا.</p>
+  <table>
+    <tr><th>السؤال البحثي</th><th>الحالة</th></tr>
+    <tr><td>النوع (ذكر/أنثى) وتوزيعه</td><td>غير موجود</td></tr>
+    <tr><td>تاريخ الميلاد أو العمر في تاريخ محدد</td><td>غير موجود (السن فقط)</td></tr>
+    <tr><td>العنوان التفصيلي أو التليفون</td><td>غير موجود (المحافظة فقط)</td></tr>
+    <tr><td>المرحلة (Stage / TNM) أو درجة الورم</td><td>غير موجود</td></tr>
+    <tr><td>استجابة العلاج أو الانتكاسة</td><td>غير موجود</td></tr>
+    <tr><td>تواريخ الوفاة أو البقاء (Survival)</td><td>غير موجود</td></tr>
+    <tr><td>نتائج المعامل التفصيلية (مستقبلات، درجات)</td><td>غير موجود</td></tr>
+    <tr><td>اسم الطبيب أو جهة العلاج</td><td>غير موجود</td></tr>
+    <tr><td>تاريخ تشخيص الباثولوجي</td><td>غير موجود (الباثولوجي بلا تاريخ)</td></tr>
+    <tr><td>الفواصل الزمنية بين الأحداث</td><td>ممكن جزئيًا: تواريخ العمليات والكيماوي وMDT موجودة</td></tr>
+    <tr><td>تغيّر الحالة مع الوقت</td><td>الحالة تُسجل في صف المريض فقط، بدون تاريخ لكل تغيير</td></tr>
+  </table>
+</section>
+
+<footer>سجل المرضى 1.2.4 · اتعمل تحت @Thraksat · كل الصور والبيانات في هذه الصفحة تجريبية</footer>
+</div>
+</body>
+</html>
