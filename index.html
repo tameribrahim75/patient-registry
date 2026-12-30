@@ -185,7 +185,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.8 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.9 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -818,6 +818,7 @@ function renderPatient(){
   Array.prototype.forEach.call($('app').querySelectorAll('.tabs button'), function(b){
     b.onclick = function(){ renderRecordForm(b.getAttribute('data-k'), null); };
   });
+  bindRecordDelete();
   Array.prototype.forEach.call($('app').querySelectorAll('.rec'), function(el){
     el.style.cursor = 'pointer';
     el.onclick = function(){
@@ -832,6 +833,24 @@ function renderPatient(){
   });
 }
 
+/* a wrong record can be deleted on its own; it goes to «المحذوفون» and can be
+   restored from there */
+function bindRecordDelete(){
+  Array.prototype.forEach.call(document.querySelectorAll('.delrec'), function(b){
+    b.onclick = function(ev){
+      ev.stopPropagation();
+      var kind = b.getAttribute('data-kind'), id = b.getAttribute('data-id');
+      var tab = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'chemotherapy', mdt: 'MDT' }[kind];
+      if (!tab || !id) return;
+      if (!confirm('حذف السجل ' + id + '؟ هينتقل لـ«المحذوفون» ويمكن استرجاعه.')) return;
+      call('deleteRecord', { tab: tab, id: id }).then(function(){
+        toast('اتحذف · ' + id + ' (يمكن استرجاعه من ⚙︎ ← المحذوفون)');
+        if (STATE.patient) { STATE.records = null; STATE.recordsFor = null; openPatient(STATE.patient.patient_id); }
+      }).catch(handle);
+    };
+  });
+}
+
 function section(title, items, kind){
   var h = '<h2>' + esc(title) + ' (' + items.length + ')</h2><div class="card">';
   if (!items.length) h += '<div class="muted">لا توجد سجلات بعد</div>';
@@ -840,7 +859,9 @@ function section(title, items, kind){
     h += '<div class="rec" data-kind="' + kind + '" data-id="' + esc(it.id) + '" data-row="' + esc(it.row || '') + '"' +
          ' data-date="' + esc(it.date || '') + '" data-notes="' + esc(it.notes || '') + '"' +
          ' data-tumor="' + esc(it.tumor || '') + '" data-type="' + esc(it.type || '') + '" data-lab="' + esc(it.lab || '') + '">' +
-         '<span class="id" dir="ltr">' + esc(it.id) + '</span><span class="muted">' + esc(extra) + '</span></div>';
+         '<span class="id" dir="ltr">' + esc(it.id) + '</span><span class="muted">' + esc(extra) + '</span>' +
+         (roleAtLeast('editor') ? '<button class="link delrec" data-kind="' + kind + '" data-id="' + esc(it.id) +
+            '" title="حذف هذا السجل (يمكن استرجاعه)" style="margin-inline-start:auto">🗑</button>' : '') + '</div>';
   });
   return h + '</div>';
 }
@@ -2750,17 +2771,34 @@ function renderDeleted(){
   $('back').onclick = renderSettings;
   call('deletedList', {}).then(function(d){
     var box = $('dlist'); if (!box) return;
-    var rows = ((d && d.entries) || []).filter(function(e){ return !e.restored_at && e.tab === 'new code'; });
-    if (!rows.length) { box.innerHTML = '<p class="muted">لا يوجد مرضى محذوفون.</p>'; return; }
-    box.innerHTML = rows.map(function(e, i){
-      return '<div class="rec"><div><b>' + esc(e.patient_id) + '</b> · حُذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
-        '<div class="row" style="margin-top:8px"><button class="link" data-i="' + i + '">استرجاع</button></div></div>';
-    }).join('');
-    Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function(b){
+    var all = ((d && d.entries) || []).filter(function(e){ return !e.restored_at; });
+    var pats = all.filter(function(e){ return e.tab === 'new code' && e.record_id === e.patient_id; });
+    var recs = all.filter(function(e){ return e.tab !== 'new code'; });
+    if (!pats.length && !recs.length) { box.innerHTML = '<p class="muted">لا يوجد شيء محذوف.</p>'; return; }
+    var KIND = { 'Surgery': 'عملية', 'Pathology': 'باثولوجي', 'chemotherapy': 'كيماوي', 'MDT': 'MDT' };
+    box.innerHTML =
+      (pats.length ? '<div class="stattitle">مرضى</div>' + pats.map(function(e, i){
+        return '<div class="rec"><div><b>' + esc(e.patient_id) + '</b> · حُذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
+          '<div class="row" style="margin-top:8px"><button class="link" data-p="' + i + '">استرجاع</button></div></div>';
+      }).join('') : '') +
+      (recs.length ? '<div class="stattitle" style="margin-top:14px">سجلات</div>' + recs.map(function(e, i){
+        return '<div class="rec"><div><b>' + esc(KIND[e.tab] || e.tab) + '</b> · ' + esc(e.record_id) + ' · مريض ' + esc(e.patient_id) +
+          ' · حُذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
+          '<div class="row" style="margin-top:8px"><button class="link" data-r="' + i + '">استرجاع</button></div></div>';
+      }).join('') : '');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-p]'), function(b){
       b.onclick = function(){
-        var e = rows[Number(b.getAttribute('data-i'))];
+        var e = pats[Number(b.getAttribute('data-p'))];
         call('restorePatient', { patient_id: e.patient_id }).then(function(r){
-          toast('رجع · ' + esc(r.restored) + ' صف'); renderDeleted(); syncAll().catch(function(){});
+          toast('رجع · ' + (r.restored || 0) + ' صف'); renderDeleted(); syncAll().catch(function(){});
+        }).catch(handle);
+      };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-r]'), function(b){
+      b.onclick = function(){
+        var e = recs[Number(b.getAttribute('data-r'))];
+        call('restoreRecord', { tab: e.tab, id: e.record_id }).then(function(){
+          toast('رجع السجل · ' + e.record_id); renderDeleted(); syncAll().catch(function(){});
         }).catch(handle);
       };
     });
