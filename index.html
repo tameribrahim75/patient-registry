@@ -215,7 +215,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.3 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.4 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -951,6 +951,8 @@ function renderPatientForm(p){
   // the same one; the expected value is only a hint now.
   var v = p || { nationality_id: '', tumor: '', type: '', disease_id: '', status_id: '',
                  patient_id: '', short_no: '' };
+  if (!p && STATE.prefillName) { v = { nationality_id: '', tumor: '', type: '', disease_id: '', status_id: '',
+                 patient_id: '', short_no: '', name: STATE.prefillName }; STATE.prefillName = ''; }
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + (isNew ? 'مريض جديد' : 'تعديل بيانات') + '</div><span style="width:52px"></span></div>' +
     '<div class="card formcard">' +
@@ -982,16 +984,23 @@ function renderPatientForm(p){
     if (isNew) {
       var q = normAr(data.name);
       if (q.length >= 4) {
-        var hits = cachedIndex().filter(function(r){
-          var nm = normAr(r[0] || '');
-          return nm && (nm === q || nm.indexOf(q) === 0 || q.indexOf(nm) === 0);
-        }).slice(0, 3);
-        if (hits.length) {
-          var lines = hits.map(function(r){ return '• ' + r[0] + ' — ' + r[2] + ' · ' + (r[3] || ''); }).join('\n');
-          if (!confirm('يوجد اسم قريب من هذا: \n\n' + lines + '\n\nهل تريد حفظه أيضًا كسجل جديد؟')) { $('save').disabled = false; return; }
-        }
+        // the sheet is the authority; the device index (12h old) is the offline fallback
+        var check = online()
+          ? call('duplicateCheck', { name: data.name }).then(function(d){ return (d && d.hits) || []; })
+              .catch(function(){ return localDupHits(q); })
+          : Promise.resolve(localDupHits(q));
+        check.then(function(hits){
+          if (hits.length) {
+            var lines = hits.map(function(h){ return '• ' + h.name + ' — ' + h.patient_id + (h.state && h.state !== 'approved' ? ' (في انتظار الاعتماد)' : ''); }).join('\n');
+            if (!confirm('يوجد اسم قريب من هذا في السجل: \n\n' + lines + '\n\nهل تريد حفظه أيضًا كسجل جديد؟')) { $('save').disabled = false; return; }
+          }
+          doSave();
+        });
+        return;
       }
     }
+    doSave();
+    function doSave(){
     var payload = { patient: data };
     if (!isNew && STATE.patient) payload.original_id = STATE.patient.patient_id;
     saveOrQueue('savePatient', payload, function(d){
@@ -1007,7 +1016,15 @@ function renderPatientForm(p){
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       openPatient(d.patient.patient_id);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
+    }
   };
+}
+
+function localDupHits(q){
+  return cachedIndex().filter(function(r){
+    var nm = normAr(r[0] || '');
+    return nm && (nm === q || nm.indexOf(q) === 0 || q.indexOf(nm) === 0);
+  }).slice(0, 3).map(function(r){ return { name: r[0], patient_id: r[2], age: r[3], state: 'approved' }; });
 }
 
 function renderRecordForm(kind, editing){
@@ -1074,6 +1091,44 @@ function renderRecordForm(kind, editing){
       openPatient(p.patient_id);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
   };
+}
+
+/* Cases saved without a file number lived in the sum. tab and could not be seen
+   or used again. They are listed here, and one click starts a real patient from
+   the name that was already typed. */
+function renderSumList(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">حالات بدون رقم ملف</div>' +
+    '<button class="link" id="snew">+ جديدة</button></div>' +
+    '<div class="card"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="ابحث بالاسم" autocomplete="off"></div></div>' +
+    '<div id="slist"><div class="center pad"><span class="spin"></span></div></div>';
+  $('back').onclick = renderSettings;
+  $('snew').onclick = renderSumForm;
+  var rows = [];
+  function draw(){
+    var box = $('slist'); if (!box) return;
+    var q = normAr(($('sq') && $('sq').value) || '');
+    var list = rows.filter(function(r){ return !q || normAr(r[1] || '').indexOf(q) !== -1; });
+    if (!list.length) { box.innerHTML = '<p class="muted">لا توجد حالات' + (q ? ' بهذا الاسم' : '') + '.</p>'; return; }
+    box.innerHTML = '<div class="card">' + list.map(function(r, i){
+      return '<div class="rec"><div><b>' + esc(r[1]) + '</b> · ' + esc(r[2] || '') + '</div>' +
+        '<div class="row" style="margin-top:8px"><button class="link" data-i="' + rows.indexOf(r) + '">حوّلها لمريض</button></div></div>';
+    }).join('') + '</div>';
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function(b){
+      b.onclick = function(){
+        var r = rows[Number(b.getAttribute('data-i'))];
+        STATE.prefillName = r[1];
+        renderPatientForm(null);
+        toast('اكتب باقي البيانات واحفظ — الاسم جاهز');
+      };
+    });
+  }
+  if ($('sq')) $('sq').oninput = draw;
+  call('dump', { tab: 'sum.' }).then(function(d){
+    rows = ((d && d.rows) || []).filter(function(r){ return r && r[1]; });
+    draw();
+  }).catch(function(e){
+    if ($('slist')) $('slist').innerHTML = '<p class="muted">تعذّر تحميل القائمة' + (online() ? '' : ' — تحتاج إنترنت') + '.</p>';
+  });
 }
 
 function renderSumForm(){
@@ -1829,6 +1884,7 @@ function renderSettings(){
       '<p class="muted">دورك: ' + esc(roleName(myRole())) + (STATE.user ? ' · ' + esc(STATE.user) : '') + '</p>' +
       '<button class="ghost" id="pending">بانتظار المراجعة</button>' +
       '<button class="ghost" id="missing" style="margin-top:10px">البيانات الناقصة</button>' +
+      '<button class="ghost" id="sumlist" style="margin-top:10px">حالات بدون رقم ملف</button>' +
       (roleAtLeast('administrator') ? '<button class="ghost" id="users" style="margin-top:10px">المستخدمون</button>' +
         '<button class="ghost" id="trash" style="margin-top:10px">المحذوفون</button>' : '') +
       '</div>' : '') +
@@ -1924,6 +1980,7 @@ function renderSettings(){
   }
   if ($('pending')) $('pending').onclick = renderPending;
   if ($('missing')) $('missing').onclick = renderMissing;
+  if ($('sumlist')) $('sumlist').onclick = renderSumList;
   if ($('users')) $('users').onclick = renderUsers;
   if ($('trash')) $('trash').onclick = renderDeleted;
   dbInfo();
