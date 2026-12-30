@@ -185,7 +185,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.9 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.0 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -637,13 +637,13 @@ function renderHome(){
       '<div class="field" style="margin:0"><input id="q" type="search" placeholder="اكتب اسم المريض أو رقم الملف" autocomplete="off"></div>' +
     '</div>' +
     '<div class="row" style="margin-bottom:14px">' +
-      '<button class="ghost" id="newp" style="margin:0">+ مريض جديد</button>' +
+      (roleAtLeast('contributor') ? '<button class="ghost" id="newp" style="margin:0">+ مريض جديد</button>' : '') +
       '<button class="ghost" id="xlsx" style="margin:0">تصدير إكسل</button>' +
       '<button class="ghost" id="stats" style="margin:0">إحصائيات</button>' +
       '<button class="ghost" id="qry" style="margin:0">استعلام حر</button>' +
     '</div>' +
     '<div id="results"></div>' +
-    '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' +
+    (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
     '<div style="text-align:center;margin-top:14px"><button class="link" id="guide">دليل الاستخدام وتعليمات العمل</button></div>';
 
   $('gear').onclick = renderSettings;
@@ -664,12 +664,12 @@ function renderHome(){
       toast('توقف التحديث، حاول مرة أخرى', true);
     });
   };
-  $('newp').onclick = function(){ renderPatientForm(null); };
+  if ($('newp')) $('newp').onclick = function(){ renderPatientForm(null); };
   $('xlsx').onclick = function(){ exportExcel($('xlsx')); };
   $('stats').onclick = function(){ renderStats(); };
   $('qry').onclick = renderQuery;
   $('guide').onclick = renderGuide;
-  $('sumBtn').onclick = renderSumForm;
+  if ($('sumBtn')) $('sumBtn').onclick = renderSumForm;
 
   var q = $('q');
   var timer = null;
@@ -772,7 +772,7 @@ function renderPatient(){
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
     '<button class="link" id="pprint" title="طباعة أو حفظ PDF">🖨</button>' +
     (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">🗑</button>' : '') +
-    '<button class="link" id="edit">تعديل</button></div>' +
+    (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
     '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
       esc(p.patient_id) + ' · ' + esc(p.short_no) + '</div>' +
@@ -800,7 +800,7 @@ function renderPatient(){
   $('app').innerHTML = h;
   $('back').onclick = renderHome;
   attachBind();
-  $('edit').onclick = function(){ renderPatientForm(p); };
+  if ($('edit')) $('edit').onclick = function(){ renderPatientForm(p); };
   if ($('pprint')) $('pprint').onclick = printScreen;
   if ($('pdel')) $('pdel').onclick = function(){
     var n = (r.surgery||[]).length + (r.pathology||[]).length + (r.chemo||[]).length + (r.mdt||[]).length;
@@ -929,7 +929,8 @@ function renderPatientForm(p){
       }
       if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
-      toast('تم الحفظ · ' + ltr(d.patient.patient_id));
+      toast(roleAtLeast('author') ? ('تم الحفظ · ' + ltr(d.patient.patient_id))
+        : ('اتحفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ومش هيظهر في البحث قبل كده'));
       STATE.patient = d.patient;
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       openPatient(d.patient.patient_id);
@@ -1266,6 +1267,11 @@ function migPost_(url, action, payload, token){
 }
 var MIG_TABS = ['Nationality', 'Disease', '_codes', 'new code', 'Surgery', 'Pathology', 'chemotherapy', 'MDT', 'sum.'];
 function migrateAll(){
+  // The transfer covers the data tabs only: _users, _deleted, _attachments and
+  // _config stay behind, and the research-code key lives in the script properties,
+  // so codes would silently change. Half a registry is worse than none.
+  toast('النقل لسه غير جاهز — استخدم النسخة الاحتياطية', true);
+  return;
   var url = (($('f_home') && $('f_home').value) || '').trim();
   var code = (($('f_migcode') && $('f_migcode').value) || '').trim();
   var note = $('mignote');
@@ -1731,7 +1737,8 @@ function renderSettings(){
       '<p class="muted" id="migstate" style="font-size:13px">جارٍ التحميل…</p>' +
       '<button class="ghost" id="migbackup" style="margin-bottom:10px">إنشاء نسخة احتياطية الآن</button>' +
       '<div class="field"><label>كود الدخول على التطبيق الجديد</label><input id="f_migcode" dir="ltr" inputmode="numeric" placeholder="كود التطبيق الجديد"></div>' +
-      '<button class="ghost" id="miggo">ابدأ نقل البيانات</button>' +
+      '<button class="ghost" id="miggo" disabled title="غير جاهز">النقل غير جاهز</button>' +
+      '<p class="muted" style="font-size:12px;margin-top:8px">النقل متوقف لحد ما يكمّل: تبويبات المستخدمين والمحذوفين والمرفقات والإعدادات، ومفتاح أكواد البحث (من غيره تتغير أكواد كل المرضى). النسخ الاحتياطي شغال عادي.</p>' +
       '<p class="muted" id="mignote" style="font-size:12px;margin-top:8px"></p>' +
       '<p class="muted" style="font-size:12px">النقل لا يحذف شيئًا من البيانات الحالية، ولا يبدأ قبل نسخة احتياطية ناجحة. المرفقات لا تُنقل: ملفاتها تبقى على درايف الحساب الحالي.</p>' +
       '</div>' : '') +
@@ -2701,7 +2708,7 @@ function renderUsers(){
         '<option value="subscriber">قراءة فقط — يرى ويصدر إحصائيات</option>' +
         '<option value="administrator">مدير — كل شيء</option></select>') +
       '<button id="uadd">إضافة</button>' +
-      '<p class="muted" id="ucode" style="margin:10px 0 0"></p></div>' +
+      '<div id="ucodebox" class="hidden" style="margin-top:10px"></div></div>' +
     '<div class="card"><h2 style="margin-top:0">القائمة</h2><div id="ulist"><span class="spin"></span></div></div>';
   $('back').onclick = renderSettings;
   $('uadd').onclick = function(){
@@ -2709,13 +2716,30 @@ function renderUsers(){
     if (name.length < 2) { toast('اكتب الاسم', true); return; }
     call('addUser', { name: name, user_role: role }).then(function(d){
       if (!d || !d.saved) { toast((d && d.errors && (d.errors.name || d.errors.role)) || 'لا يمكنني الإضافة', true); return; }
-      $('ucode').innerHTML = 'كود <b>' + esc(d.name) + '</b>: <b dir="ltr" style="font-size:18px">' + esc(d.code) + '</b> — أرسله إليه، فلن يظهر مرة أخرى.';
+      showUserCode(d.name, d.code);
       $('f_uname').value = '';
       loadUsers();
     }).catch(handle);
   };
   loadUsers();
 }
+/* the code is shown once, so it stays on screen with a copy button instead of a
+   three-second toast */
+function showUserCode(name, code){
+  var box = $('ucodebox');
+  if (!box) return;
+  box.className = 'card';
+  box.innerHTML = '<div style="font-size:14px">كود <b>' + esc(name) + '</b></div>' +
+    '<div dir="ltr" style="font-size:26px;letter-spacing:4px;margin:6px 0">' + esc(code) + '</div>' +
+    '<button class="ghost" id="ucopy">انسخ الكود</button>' +
+    '<p class="muted" style="font-size:12px;margin:8px 0 0">أرسله إليه الآن — لن يظهر مرة أخرى بعد إغلاق الشاشة.</p>';
+  $('ucopy').onclick = function(){
+    var t = String(code);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('اتنسخ'); }, function(){ toast('انسخه يدويًا: ' + t); });
+    else toast('انسخه يدويًا: ' + t);
+  };
+}
+
 function loadUsers(){
   call('listUsers', {}).then(function(d){
     var box = $('ulist'); if (!box) return;
@@ -2732,7 +2756,7 @@ function loadUsers(){
       b.onclick = function(){
         var name = b.getAttribute('data-u');
         if (b.getAttribute('data-r')) {
-          call('regenUserCode', { name: name }).then(function(r){ toast('كود ' + esc(r.name) + ': ' + esc(r.code)); }).catch(handle);
+          call('regenUserCode', { name: name }).then(function(r){ showUserCode(r.name, r.code); }).catch(handle);
           return;
         }
         call('setUserActive', { name: name, active: b.getAttribute('data-a') === '1' }).then(loadUsers).catch(handle);
