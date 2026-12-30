@@ -2519,7 +2519,7 @@ function renderUsers(){
   $('uadd').onclick = function(){
     var name = ($('f_uname').value || '').trim(), role = $('f_urole').value;
     if (name.length < 2) { toast('اكتب الاسم', true); return; }
-    call('addUser', { name: name, role: role }).then(function(d){
+    call('addUser', { name: name, user_role: role }).then(function(d){
       if (!d || !d.saved) { toast((d && d.errors && (d.errors.name || d.errors.role)) || 'لا يمكنني الإضافة', true); return; }
       $('ucode').innerHTML = 'كود <b>' + esc(d.name) + '</b>: <b dir="ltr" style="font-size:18px">' + esc(d.code) + '</b> — أرسله إليه، فلن يظهر مرة أخرى.';
       $('f_uname').value = '';
