@@ -179,7 +179,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، جرب تاني' }); });
 }
-var BUILD = 'إصدار 1.2.4 - دليل الاستخدام - 30 ديسمبر 2026';
+var BUILD = 'إصدار 1.2.5 - حقول التدقيق ومنع التواريخ الافتراضية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -228,7 +228,10 @@ function syncQueue(){
   }, function(e){ SYNCING = false; throw e; });
 }
 /* save that survives a dead connection */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 function saveOrQueue(action, payload, onOk){
+  payload = payload || {};
+  if (!payload.requestId) payload.requestId = uid();   // same id on retry: the server saves once
   return call(action, payload).then(onOk, function(err){
     if (err && err.code === 'NET') {
       enqueue(action, payload);
@@ -743,9 +746,9 @@ function renderPatientForm(p){
       field('type', 'النوع (Type)', '<select id="f_type">' + opts('type', v.type, '— بدون —') + '</select>') +
       field('disease_id', 'تصنيف المرض (Disease)', '<select id="f_disease_id">' + opts('disease', v.disease_id, '— بدون —') + '</select>') +
       field('status_id', 'الحالة (Status)', '<select id="f_status_id">' + opts('status', v.status_id, '— بدون —') + '</select>') +
-      field('patient_id', 'رقم الملف', '<input id="f_patient_id" dir="ltr" value="' + esc(v.patient_id) + '">') +
-      field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '">') +
-      '<p class="muted">الرقمين بيتولدوا تلقائي — سيبهم زي ما هما إلا لو عندك رقم جاهز.</p>' +
+      field('patient_id', 'رقم الملف', '<input id="f_patient_id" dir="ltr" value="' + esc(v.patient_id) + '"' + (isNew ? '' : ' readonly') + '>') +
+      field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '"' + (isNew ? '' : ' readonly') + '>') +
+      '<p class="muted">الرقمين بيتولدوا تلقائي — وبعد أول حفظ مش بيتغيروا. لو عندك رقم جاهز اكتبه قبل أول حفظ.</p>' +
     '</div>' +
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
@@ -781,7 +784,7 @@ function renderRecordForm(kind, editing){
   var body = '';
   var e0 = editing || {};
   if (kind === 'surgery') {
-    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || '') + '">') +
            field('notes', 'ملاحظات', '<input id="f_notes" value="' + esc(e0.notes || '') + '" placeholder="اختياري">');
   } else if (kind === 'pathology') {
     body = field('tumor', 'نوع الورم', '<select id="f_tumor">' + opts('tumor', e0.tumor || p.tumor, 'اختر') + '</select>') +
@@ -790,10 +793,10 @@ function renderRecordForm(kind, editing){
            field('seq', 'الرقم الفرعي', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">') +
            field('notes', 'ملاحظات', '<input id="f_notes" value="' + esc(e0.notes || '') + '" placeholder="اختياري">');
   } else if (kind === 'chemo') {
-    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || '') + '">') +
            field('seq', 'رقم الجلسة / الدورة', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">');
   } else {
-    body = field('date', 'تاريخ الجلسة', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+    body = field('date', 'تاريخ الجلسة', '<input id="f_date" type="date" value="' + esc(e0.date || '') + '">') +
            field('seq', 'رقم جلسة MDT', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">');
   }
   $('app').innerHTML =
