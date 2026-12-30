@@ -184,7 +184,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.0 - نقل البيانات إلى حساب الأدمن - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.2 - إصلاحات أمنية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -198,16 +198,39 @@ function readQueue(){ try { return JSON.parse(localStorage.getItem('pr_queue') |
 function writeQueue(q){ try { localStorage.setItem('pr_queue', JSON.stringify(q)); } catch (e) {} }
 function enqueue(action, payload){
   var q = readQueue();
+  // an entry belongs to the user who made it: another person signing in on this
+  // device must never upload it under their own name and role
   q.push({ id: 'q' + Date.now() + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
-           action: action, payload: payload, status: 'pending' });
+           action: action, payload: payload, status: 'pending', by: STATE.user || '', tries: 0 });
   writeQueue(q); updateQueueBadge();
 }
 function dropFromQueue(id){ writeQueue(readQueue().filter(function(it){ return it.id !== id; })); updateQueueBadge(); }
 function pendingCount(){ return readQueue().length; }
+function failedCount(){ return readQueue().filter(function(it){ return it.status === 'failed'; }).length; }
+function markQueueItem(id, status, message){
+  var q = readQueue();
+  for (var i = 0; i < q.length; i++) {
+    if (q[i].id === id) { q[i].status = status; q[i].tries = (q[i].tries || 0) + 1; if (message) q[i].message = message; }
+  }
+  writeQueue(q); updateQueueBadge();
+}
 function updateQueueBadge(){
-  var n = pendingCount();
+  var q = readQueue(), n = q.length, bad = q.filter(function(it){ return it.status === 'failed'; }).length;
   var b = $('qbadge');
-  if (b) { b.textContent = n ? (n + ' في الانتظار ⏳') : ''; b.className = n ? 'chip warn' : 'hidden'; }
+  if (!b) return;
+  if (!n) { b.textContent = ''; b.className = 'hidden'; return; }
+  b.className = 'chip warn';
+  b.textContent = (bad ? (bad + ' فشل · ') : '') + n + ' في الانتظار ⏳ — اضغط لإعادة المحاولة';
+  b.onclick = function(){ retryQueue(); };
+}
+/* a failed entry stays on the device until the server actually saves it */
+function retryQueue(){
+  var q = readQueue();
+  if (!q.length) return;
+  for (var i = 0; i < q.length; i++) q[i].status = 'pending';
+  writeQueue(q); updateQueueBadge();
+  toast('جارٍ إعادة المحاولة…');
+  syncQueue().then(function(n){ if (n) toast('تم رفع ' + n + ' سجل'); }).catch(function(){});
 }
 var SYNCING = false;
 function syncQueue(){
@@ -219,12 +242,26 @@ function syncQueue(){
   return q.reduce(function(p, it){
     return p.then(function(){
       if (stop) return;
-      return call(it.action, it.payload).then(function(){ dropFromQueue(it.id); done++; },
-        function(err){
-          if (err && err.code === 'NET') { stop = true; return; }
-          dropFromQueue(it.id);
-          toast('سجل من غير مزامنة: ' + ((err && err.message) || 'خطأ'), true);
-        });
+      if (it.by && STATE.user && it.by !== STATE.user) { stop = true; return; }   // someone else's entry
+      return call(it.action, it.payload).then(function(d){
+        // the server answers saved:false for a rejected record; that is not a
+        // success and the entry must stay until it really saves
+        if (d && d.saved === false) {
+          markQueueItem(it.id, 'failed', 'مرفوض');
+          return;
+        }
+        dropFromQueue(it.id); done++;
+      }, function(err){
+        var code = (err && err.code) || '';
+        // NET, an expired session or a refused role: keep everything and try later
+        if (code === 'NET' || code === 'AUTH' || code === 'FORBIDDEN' || code === 'LOCKED') {
+          stop = true;
+          markQueueItem(it.id, 'failed', (err && err.message) || '');
+          return;
+        }
+        markQueueItem(it.id, 'failed', (err && err.message) || 'خطأ');
+        toast('سجل لم يُرفع بعد: ' + ((err && err.message) || 'خطأ'), true);
+      });
     });
   }, Promise.resolve()).then(function(){
     SYNCING = false;
