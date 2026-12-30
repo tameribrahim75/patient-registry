@@ -17,6 +17,7 @@
   :root{
     --bg:#f4f6f9; --card:#fff; --ink:#12203a; --muted:#6b7a90; --line:#dde3ec;
     --brand:#0f5c8c; --brand-dark:#0a4468; --ok:#12805c; --warn:#b4451f; --chip:#eef3f9;
+    --muted-strong:#4b5b70;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
@@ -55,6 +56,11 @@
   .list li:last-child{border-bottom:0}
   .list .nm{font-weight:600}
   .list .meta{color:var(--muted);font-size:13px;margin-top:2px;direction:ltr;text-align:right;unicode-bidi:plaintext}
+  /* pending / failed / ok chips: one shape, an icon and a word, never colour alone */
+  .chip.warn{background:#fdece5;color:#8a2c0d;border:1px solid #f3c3ad}
+  .chip.ok{background:#e6f4ee;color:#0c5c42;border:1px solid #bfe2d4}
+  .chip.info{background:#eaf2fb;color:#123f66;border:1px solid #c8dcf2}
+  .primary-big{width:100%;font-size:18px;padding:16px;margin:0 0 10px;border-radius:14px}
   .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12px;
     color:var(--brand);margin-inline-start:6px;direction:ltr}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
@@ -83,7 +89,7 @@
   .toast.bad{background:#7c2d12}
   .hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
   .hdr .ttl{font-size:19px;font-weight:700}
-  .muted{color:var(--muted);font-size:13px}
+  .muted{color:var(--muted-strong);font-size:13px}
   .center{text-align:center}
   .pad{padding:8px 0}
   .hidden{display:none!important}
@@ -123,6 +129,11 @@
 /* طباعة الشاشة الحالية أو حفظها PDF: من غير الهيدر والأزرار، وبكروت ما تتقسمش على صفحتين */
 @media print{
   @page{size:A4;margin:12mm}
+  /* the printed patient card is a document, not a screen */
+  .attachcard,.attachup,#pattach,.delrec{display:none !important}
+  .printhead{display:block !important;margin:0 0 10px;border-bottom:1px solid #9aa7b8;padding-bottom:6px}
+  .printhead h2{margin:0;font-size:16px;color:#12203a}
+  .printhead p{margin:2px 0 0;font-size:11px;color:#4b5b70}
   body{background:#fff !important}
   .hdr,.bar,.tabs,.toast,.warnbox,.spin{display:none !important}
   #app{padding:0 !important;max-width:none !important}
@@ -185,7 +196,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.1 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.2 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -562,7 +573,31 @@ function setSession(d){
   if (d && d.role) { STATE.role = d.role; localStorage.setItem('pr_role', d.role); }
   if (d && d.user) { STATE.user = d.user; localStorage.setItem('pr_user', d.user); }
 }
-function printScreen(){ setTimeout(function(){ window.print(); }, 60); }
+/* Enter (in a text field) and Ctrl/Cmd+S save the open form */
+function bindSaveKeys(saveId){
+  document.onkeydown = function(ev){
+    var btn = $(saveId || 'save');
+    if (!btn) return;
+    var tag = (ev.target && ev.target.tagName) || '';
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); btn.click(); return; }
+    if (ev.key === 'Enter' && tag === 'INPUT') { ev.preventDefault(); btn.click(); }
+  };
+}
+
+function printScreen(){
+  try {
+    var head = document.querySelector('.printhead');
+    if (!head) {
+      head = document.createElement('div');
+      head.className = 'printhead';
+      var t = (document.querySelector('.ttl') || {}).textContent || 'سجل المرضى';
+      head.innerHTML = '<h2>' + esc(t) + '</h2><p>' + esc(new Date().toLocaleString('ar-EG')) + ' · ' + esc(BUILD) + '</p>';
+      var app = $('app');
+      if (app) app.insertBefore(head, app.firstChild);
+    }
+  } catch (e) {}
+  setTimeout(function(){ window.print(); }, 60);
+}
 
 function renderGate(msg){
   $('app').innerHTML =
@@ -627,8 +662,8 @@ function renderHome(){
   var c = STATE.counts || {};
   $('app').innerHTML =
     '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
-      '<button class="link" id="sync" title="تحديث البيانات">⟳</button>' +
-      '<button class="link" id="gear">⚙︎</button></div>' +
+      '<button class="link" id="sync" title="تحديث البيانات">⟳ تحديث</button>' +
+      '<button class="link" id="gear" title="الإعدادات">⚙︎ إعدادات</button></div>' +
     '<p class="sub">' + (c['new code']||0) + ' مريض · ' + (c['Surgery']||0) + ' عملية · ' +
       (c['Pathology']||0) + ' باثولوجي · ' + (c['chemotherapy']||0) + ' كيماوي · ' + (c['MDT']||0) + ' MDT</p>' +
     '<div id="qbadge" class="hidden"></div>' +
@@ -636,11 +671,11 @@ function renderHome(){
     '<div class="card">' +
       '<div class="field" style="margin:0"><input id="q" type="search" placeholder="اكتب اسم المريض أو رقم الملف" autocomplete="off"></div>' +
     '</div>' +
+    (roleAtLeast('contributor') ? '<button id="newp" class="primary-big">+ مريض جديد</button>' : '') +
     '<div class="row" style="margin-bottom:14px">' +
-      (roleAtLeast('contributor') ? '<button class="ghost" id="newp" style="margin:0">+ مريض جديد</button>' : '') +
-      '<button class="ghost" id="xlsx" style="margin:0">تصدير إكسل</button>' +
-      '<button class="ghost" id="stats" style="margin:0">إحصائيات</button>' +
-      '<button class="ghost" id="qry" style="margin:0">استعلام حر</button>' +
+      '<button class="ghost" id="stats" style="margin:0">📊 إحصائيات</button>' +
+      '<button class="ghost" id="qry" style="margin:0">🔎 استعلام حر</button>' +
+      '<button class="ghost" id="xlsx" style="margin:0">⤓ تصدير إكسل</button>' +
     '</div>' +
     '<div id="results"></div>' +
     (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
@@ -787,7 +822,7 @@ function openLocal(id){
 function renderPatient(){
   var p = STATE.patient, r = STATE.records || {surgery:[],pathology:[],chemo:[],mdt:[]};
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
-    '<button class="link" id="pprint" title="طباعة أو حفظ PDF">🖨</button>' +
+    '<button class="link" id="pprint" title="طباعة أو حفظ PDF">🖨 طباعة</button>' +
     (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">🗑</button>' : '') +
     (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
@@ -905,7 +940,7 @@ function renderPatientForm(p){
       field('nationality_id', 'الجنسية', '<select id="f_nationality_id">' + natOpts(v.nationality_id) + '</select>') +
       field('governorate', 'المحافظة / المنطقة', '<select id="f_governorate">' + govOpts(v.governorate || '') + '</select>') +
       field('tumor', 'نوع الورم (Tumor)', '<select id="f_tumor">' + opts('tumor', v.tumor, '— بدون —') + '</select>') +
-      field('type', 'النوع (Type)', '<select id="f_type">' + opts('type', v.type, '— بدون —') + '</select>') +
+      field('type', 'نوع الورم الفرعي (Type)', '<select id="f_type">' + opts('type', v.type, '— بدون —') + '</select>') +
       field('disease_id', 'تصنيف المرض (Disease)', '<select id="f_disease_id">' + opts('disease', v.disease_id, '— بدون —') + '</select>') +
       field('status_id', 'الحالة (Status)', '<select id="f_status_id">' + opts('status', v.status_id, '— بدون —') + '</select>') +
       field('patient_id', 'رقم الملف', '<input id="f_patient_id" dir="ltr" value="' + esc(v.patient_id) + '"' +
@@ -917,6 +952,7 @@ function renderPatientForm(p){
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
   $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
+  bindSaveKeys('save');
   $('save').onclick = function(){
     var data = {};
     ['name','age','nationality_id','governorate','tumor','type','disease_id','status_id','patient_id','short_no'].forEach(function(k){
@@ -999,6 +1035,7 @@ function renderRecordForm(kind, editing){
     if ($('f_type')) $('f_type').value = p.type || '';
   };
   $('back').onclick = function(){ renderRecord(); };
+  bindSaveKeys('save');
   var again = false;
   if ($('save2')) $('save2').onclick = function(){ again = true; $('save').click(); };
   $('save').onclick = function(){
