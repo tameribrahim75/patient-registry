@@ -450,7 +450,7 @@ function opts(list, selected, blank){
 }
 function natCode(tabCode){ return '-N' + String(tabCode || '').replace(/^-?N?/, ''); }
 function natOpts(selected){
-  var h = '';
+  var h = '<option value=""' + (selected ? '' : ' selected') + '>— بدون —</option>';
   STATE.nationalities.forEach(function(n){
     var v = natCode(n.code);
     h += '<option value="' + esc(v) + '"' + (v === selected ? ' selected' : '') + '>' + esc(n.country) + '</option>';
@@ -782,9 +782,7 @@ function renderPatientForm(p){
       field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '"' + (isNew ? '' : ' readonly') + '>') +
       '<p class="muted">الرقمين بيتولدوا تلقائي — وبعد أول حفظ مش بيتغيروا. لو عندك رقم جاهز اكتبه قبل أول حفظ.</p>' +
     '</div>' +
-    '<div class="bar"><div class="wrap">' + (editing ? '' :
-      '<button class="ghost" id="save2" style="margin-bottom:8px">حفظ وإضافة سجل آخر</button>') +
-      '<button id="save">حفظ</button></div></div>';
+    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
   $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
   $('save').onclick = function(){
@@ -855,7 +853,9 @@ function renderRecordForm(kind, editing){
             kind === 'chemo' ? (ids.chemo + '/1') : (ids.mdt + '/S/1'))) + '"></div>' +
       body +
     '</div>' +
-    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
+    '<div class="bar"><div class="wrap">' + (editing ? '' :
+      '<button class="ghost" id="save2" style="margin-bottom:8px">حفظ وإضافة سجل آخر</button>') +
+      '<button id="save">حفظ</button></div></div>';
 
   $('back').onclick = renderPatient;
   var again = false;
