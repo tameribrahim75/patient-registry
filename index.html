@@ -765,7 +765,7 @@ function natName(code){
 function renderPatientForm(p){
   var isNew = !p;
   var n = STATE.next || {};
-  var v = p || { nationality_id: '-N01', tumor: '-Tum00000', type: '-Type00000', disease_id: '-BM', status_id: '-111',
+  var v = p || { nationality_id: '', tumor: '', type: '', disease_id: '', status_id: '',
                  patient_id: n.patient_id || '', short_no: n.short_no || '' };
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + (isNew ? 'مريض جديد' : 'تعديل بيانات') + '</div><span style="width:52px"></span></div>' +
@@ -782,7 +782,9 @@ function renderPatientForm(p){
       field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '"' + (isNew ? '' : ' readonly') + '>') +
       '<p class="muted">الرقمين بيتولدوا تلقائي — وبعد أول حفظ مش بيتغيروا. لو عندك رقم جاهز اكتبه قبل أول حفظ.</p>' +
     '</div>' +
-    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
+    '<div class="bar"><div class="wrap">' + (editing ? '' :
+      '<button class="ghost" id="save2" style="margin-bottom:8px">حفظ وإضافة سجل آخر</button>') +
+      '<button id="save">حفظ</button></div></div>';
 
   $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
   $('save').onclick = function(){
@@ -792,6 +794,19 @@ function renderPatientForm(p){
     });
     clearErrors();
     $('save').disabled = true;
+    if (isNew) {
+      var q = normAr(data.name);
+      if (q.length >= 4) {
+        var hits = cachedIndex().filter(function(r){
+          var nm = normAr(r[0] || '');
+          return nm && (nm === q || nm.indexOf(q) === 0 || q.indexOf(nm) === 0);
+        }).slice(0, 3);
+        if (hits.length) {
+          var lines = hits.map(function(r){ return '• ' + r[0] + ' — ' + r[2] + ' · ' + (r[3] || ''); }).join('\n');
+          if (!confirm('فيه اسم قريب من ده:\n\n' + lines + '\n\nتحفظ برضه كسجل جديد؟')) { $('save').disabled = false; return; }
+        }
+      }
+    }
     var payload = { patient: data };
     if (!isNew && STATE.patient) payload.original_id = STATE.patient.patient_id;
     saveOrQueue('savePatient', payload, function(d){
@@ -843,6 +858,8 @@ function renderRecordForm(kind, editing){
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
   $('back').onclick = renderPatient;
+  var again = false;
+  if ($('save2')) $('save2').onclick = function(){ again = true; $('save').click(); };
   $('save').onclick = function(){
     var data = { kind: kind, patient_id: p.patient_id, data: {} };
     ['date','tumor','type','lab','seq','notes'].forEach(function(k){
@@ -856,6 +873,7 @@ function renderRecordForm(kind, editing){
       if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast('تم الحفظ · ' + ltr(d.id));
+      if (again) { renderRecordForm(kind, null); return; }
       openPatient(p.patient_id);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
   };
@@ -1847,7 +1865,23 @@ function qOut(){
     '<div class="statbig">' + r.total.toLocaleString('ar-EG') + '</div>' +
     '<div class="statnote">من إجمالي ' + r.all.toLocaleString('ar-EG') + ' · ' + esc(qFilterText()) +
       (g1 ? ' · تجميع: ' + esc(qLabel(g1)) + (g2 ? ' × ' + esc(qLabel(g2)) : '') : '') + '</div>' +
+    (roleAtLeast('administrator') && r.total ? '<button class="ghost" id="q_del" style="margin-top:10px">حذف المجموعة (نقل للمحذوفين)</button>' : '') +
     '</div>';
+
+  if ($('q_del')) $('q_del').onclick = function(){
+    var ids = [], names = [];
+    (r.rows || []).forEach(function(row){
+      var pid = (QSTATE.base === 'patient') ? row.patient_id : (row.patient_id || row.patient || '');
+      if (pid && ids.indexOf(pid) === -1) { ids.push(pid); if (names.length < 5) names.push((row.name || '') + ' — ' + pid); }
+    });
+    if (!ids.length) { toast('مفيش مرضى في النتيجة', true); return; }
+    if (!confirm('هتنقل ' + ids.length + ' مريض وسجلاتهم لـ «المحذوفون»:\n\n' + names.join('\n') +
+                 (ids.length > names.length ? '\n…' : '') + '\n\nتقدر ترجعهم من ⚙︎ ← المحذوفون. تحذف؟')) return;
+    call('deleteGroup', { ids: ids }).then(function(d){
+      toast('اتنقلوا: ' + (d && d.deleted || 0) + ' مريض');
+      QSTATE.result = null; qOut(); syncAll().catch(function(){});
+    }).catch(handle);
+  };
 
   if (r.groups && r.groups.length) {
     var agg = {}, order = [];
