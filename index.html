@@ -182,7 +182,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، جرب تاني' }); });
 }
-var BUILD = 'إصدار 1.4.0 - المرفقات (PDF وصور) - 30 ديسمبر 2026';
+var BUILD = 'إصدار 1.4.1 - تثبيت نسخة على حساب الأدمن - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
