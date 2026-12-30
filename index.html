@@ -134,7 +134,9 @@
   .colchart .colbar{border:1px solid #374151 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .stattable table{min-width:0 !important}
   .brandfooter{padding-top:10px !important}
+  .printonly{display:block !important}
 }
+.printonly{display:none}
 </style>
 </head>
 <body>
@@ -155,7 +157,8 @@ var ICON = {
 
 /* ------------------------------------------------------------------ utils */
 var TOKEN_KEY = 'pr_token';
-var STATE = { token: localStorage.getItem(TOKEN_KEY) || '', codes: {}, nationalities: [], counts: {}, next: {}, screen: 'home', patient: null, back: null };
+var STATE = { token: localStorage.getItem(TOKEN_KEY) || '',
+  role: localStorage.getItem('pr_role') || '', user: localStorage.getItem('pr_user') || '', codes: {}, nationalities: [], counts: {}, next: {}, screen: 'home', patient: null, back: null };
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
@@ -179,7 +182,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، جرب تاني' }); });
 }
-var BUILD = 'إصدار 1.2.5 - حقول التدقيق ومنع التواريخ الافتراضية - 30 ديسمبر 2026';
+var BUILD = 'إصدار 1.3.0 - أدوار ومستخدمين وحذف ناعم وطباعة - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -473,6 +476,19 @@ function govOpts(selected){
 }
 
 /* ------------------------------------------------------------------ gate */
+var ROLE_RANK = { administrator: 5, editor: 4, author: 3, contributor: 2, subscriber: 1 };
+function myRole(){ return STATE.role || 'administrator'; }
+function roleAtLeast(r){ return (ROLE_RANK[myRole()] || 5) >= (ROLE_RANK[r] || 99); }
+function roleName(r){
+  return ({ administrator: 'مدير', editor: 'محرر', author: 'كاتب', contributor: 'مساهم', subscriber: 'قراءة فقط' })[r] || r;
+}
+function setSession(d){
+  if (d && d.token) { STATE.token = d.token; localStorage.setItem(TOKEN_KEY, d.token); }
+  if (d && d.role) { STATE.role = d.role; localStorage.setItem('pr_role', d.role); }
+  if (d && d.user) { STATE.user = d.user; localStorage.setItem('pr_user', d.user); }
+}
+function printScreen(){ setTimeout(function(){ window.print(); }, 60); }
+
 function renderGate(msg){
   $('app').innerHTML =
     '<div style="height:12vh"></div>' +
@@ -491,7 +507,7 @@ function renderGate(msg){
     if (!c) return;
     $('go').disabled = true; $('go').textContent = '...';
     call('login', { code: c }).then(function(d){
-      STATE.token = d.token; localStorage.setItem(TOKEN_KEY, d.token); boot();
+      setSession(d); boot();
     }).catch(function(e){
       $('go').disabled = false; $('go').textContent = 'دخول';
       $('gateErr').textContent = e.message || 'الكود غلط';
@@ -668,6 +684,8 @@ function openLocal(id){
 function renderPatient(){
   var p = STATE.patient, r = STATE.records || {surgery:[],pathology:[],chemo:[],mdt:[]};
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
+    '<button class="link" id="pprint" title="طباعة أو حفظ PDF">🖨</button>' +
+    (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">🗑</button>' : '') +
     '<button class="link" id="edit">تعديل</button></div>' +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
     '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
@@ -694,6 +712,20 @@ function renderPatient(){
   $('app').innerHTML = h;
   $('back').onclick = renderHome;
   $('edit').onclick = function(){ renderPatientForm(p); };
+  if ($('pprint')) $('pprint').onclick = printScreen;
+  if ($('pdel')) $('pdel').onclick = function(){
+    var n = (r.surgery||[]).length + (r.pathology||[]).length + (r.chemo||[]).length + (r.mdt||[]).length;
+    var msg = 'حذف المريض من السجل؟\n\n' + p.name + '\nرقم الملف: ' + p.patient_id + '\nعدد السجلات: ' + n +
+      '\n\nهو وسجلاته هيتنقلوا لـ «المحذوفون» وتقدر ترجعهم.';
+    if (!confirm(msg)) return;
+    call('deletePatient', { patient_id: p.patient_id, requestId: uid() }).then(function(d){
+      if (!d || !d.saved) { toast((d && d.errors && d.errors.patient_id) || 'مش قادر أحذف', true); return; }
+      toast('اتنقل للمحذوفين · ' + ltr(d.patient_id));
+      STATE.patient = null;
+      renderHome();
+      syncAll().catch(function(){});
+    }).catch(handle);
+  };
   Array.prototype.forEach.call($('app').querySelectorAll('.tabs button'), function(b){
     b.onclick = function(){ renderRecordForm(b.getAttribute('data-k'), null); };
   });
@@ -1461,8 +1493,18 @@ function renderSettings(){
       '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
       '<div id="xlpreview"></div>' +
     '</div>' +
+    (roleAtLeast('editor') ? '<div class="card">' +
+      '<h2 style="margin-top:0">المراجعة والحذف</h2>' +
+      '<p class="muted">الدور بتاعك: ' + esc(roleName(myRole())) + (STATE.user ? ' · ' + esc(STATE.user) : '') + '</p>' +
+      '<button class="ghost" id="pending">بانتظار المراجعة</button>' +
+      (roleAtLeast('administrator') ? '<button class="ghost" id="users" style="margin-top:10px">المستخدمون</button>' +
+        '<button class="ghost" id="trash" style="margin-top:10px">المحذوفون</button>' : '') +
+      '</div>' : '') +
     '<div class="card center"><button class="ghost" id="out">خروج</button></div>';
   $('back').onclick = renderHome;
+  if ($('pending')) $('pending').onclick = renderPending;
+  if ($('users')) $('users').onclick = renderUsers;
+  if ($('trash')) $('trash').onclick = renderDeleted;
   dbInfo();
   $('xl2').onclick = function(){ exportExcel($('xl2')); };
   $('xlin').onclick = function(){ $('xlfile').click(); };
@@ -1677,6 +1719,7 @@ function qValueOpts(fieldKey){
 function renderQuery(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
+    '<button class="link" id="qprint" title="طباعة أو حفظ PDF">🖨</button>' +
     '<button class="link" id="qx" title="تصدير النتيجة">⤓</button></div>' +
     '<div class="card">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
@@ -1693,10 +1736,24 @@ function renderQuery(){
       '<div id="q_namerow" class="hidden"><input id="q_name" placeholder="اسم الاستعلام" style="margin-top:10px">' +
         '<button class="ghost" id="q_dosave" style="margin-top:8px">حفظ</button></div>' +
     '</div>' +
+    '<div id="q_printhead" class="printonly"></div>' +
     '<div id="q_out"><div class="center pad"><span class="spin"></span></div></div>';
 
   $('back').onclick = renderHome;
   $('qx').onclick = function(){ qExport(); };
+  $('qprint').onclick = function(){
+    var h = $('q_printhead');
+    if (h) {
+      var n = (QSTATE.result && (QSTATE.result.total != null ? QSTATE.result.total : (QSTATE.result.rows || []).length)) || 0;
+      var parts = (QSTATE.filters || []).map(function(f){
+        var fl = qField(f.k); return (fl ? fl.label : f.k) + ' ' + (f.op || '') + ' ' + (f.v || '');
+      });
+      h.innerHTML = '<h2>سجل المرضى — بيان استعلام</h2>' +
+        '<p>' + esc(parts.length ? parts.join(' · ') : 'بدون فلاتر') + '</p>' +
+        '<p>العدد: ' + esc(n) + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
+    }
+    printScreen();
+  };
   $('q_base').onchange = function(){
     QSTATE.base = this.value; QSTATE.filters = []; QSTATE.g1 = ''; QSTATE.g2 = '';
     QSTATE.result = null; renderQuery();
@@ -1976,6 +2033,107 @@ var GUIDE = [
     'التطبيق دلوقتي بيسجل كل عملية في تبويب «_log» (الوقت + نوع العملية + التبويب + الكود)، وده الأساس اللي أي متابعة أو مراجعة تتبني عليه.'
   ]}
 ];
+
+
+/* ---- users, pending queue, deleted -------------------------------------- */
+
+function renderUsers(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المستخدمون</div><span style="width:52px"></span></div>' +
+    '<div class="card"><h2 style="margin-top:0">إضافة مستخدم</h2>' +
+      field('uname', 'الاسم', '<input id="f_uname" placeholder="مثال: د. سارة">') +
+      field('urole', 'الدور', '<select id="f_urole">' +
+        '<option value="editor">محرر — يراجع ويعدل كل السجلات ويصدّر منزوع الهوية</option>' +
+        '<option value="author">كاتب — يضيف ويعدل سجلاته هو</option>' +
+        '<option value="contributor">مساهم — يضيف وبيتحفظ بعد الاعتماد</option>' +
+        '<option value="subscriber">قراءة فقط — يشوف ويطلع إحصائيات</option>' +
+        '<option value="administrator">مدير — كل حاجة</option></select>') +
+      '<button id="uadd">إضافة</button>' +
+      '<p class="muted" id="ucode" style="margin:10px 0 0"></p></div>' +
+    '<div class="card"><h2 style="margin-top:0">القائمة</h2><div id="ulist"><span class="spin"></span></div></div>';
+  $('back').onclick = renderSettings;
+  $('uadd').onclick = function(){
+    var name = ($('f_uname').value || '').trim(), role = $('f_urole').value;
+    if (name.length < 2) { toast('اكتب الاسم', true); return; }
+    call('addUser', { name: name, role: role }).then(function(d){
+      if (!d || !d.saved) { toast((d && d.errors && (d.errors.name || d.errors.role)) || 'مش قادر أضيف', true); return; }
+      $('ucode').innerHTML = 'كود <b>' + esc(d.name) + '</b>: <b dir="ltr" style="font-size:18px">' + esc(d.code) + '</b> — ابعتهوله، مش هيظهر تاني.';
+      $('f_uname').value = '';
+      loadUsers();
+    }).catch(handle);
+  };
+  loadUsers();
+}
+function loadUsers(){
+  call('listUsers', {}).then(function(d){
+    var box = $('ulist'); if (!box) return;
+    var rows = (d && d.users) || [];
+    if (!rows.length) { box.innerHTML = '<p class="muted">مفيش مستخدمين غيرك. كود الدخول الحالي شغال كمدير.</p>'; return; }
+    box.innerHTML = rows.map(function(u){
+      return '<div class="rec"><div><b>' + esc(u.name) + '</b> · ' + esc(roleName(u.role)) +
+        (u.active ? '' : ' · موقوف') + '</div>' +
+        '<div class="row" style="margin-top:8px">' +
+        '<button class="link" data-u="' + esc(u.name) + '" data-a="' + (u.active ? '0' : '1') + '" class="tog">' + (u.active ? 'إيقاف' : 'تفعيل') + '</button>' +
+        '<button class="link" data-u="' + esc(u.name) + '" data-r="1">كود جديد</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-u]'), function(b){
+      b.onclick = function(){
+        var name = b.getAttribute('data-u');
+        if (b.getAttribute('data-r')) {
+          call('regenUserCode', { name: name }).then(function(r){ toast('كود ' + esc(r.name) + ': ' + esc(r.code)); }).catch(handle);
+          return;
+        }
+        call('setUserActive', { name: name, active: b.getAttribute('data-a') === '1' }).then(loadUsers).catch(handle);
+      };
+    });
+  }).catch(handle);
+}
+
+function renderPending(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">بانتظار المراجعة</div><span style="width:52px"></span></div>' +
+    '<div class="card"><div id="plist"><span class="spin"></span></div></div>';
+  $('back').onclick = renderSettings;
+  call('pendingList', {}).then(function(d){
+    var box = $('plist'); if (!box) return;
+    var pending = (d && d.entries) || [];
+    if (!pending.length) { box.innerHTML = '<p class="muted">مفيش حاجة مستنية مراجعة.</p>'; return; }
+    box.innerHTML = pending.map(function(r, i){
+      return '<div class="rec"><div><b>' + esc(r.name || r.id) + '</b> · ' + esc(r.tab) + (r.by ? ' · ' + esc(r.by) : '') + (r.at ? ' · ' + esc(r.at) : '') + '</div>' +
+        '<div class="row" style="margin-top:8px">' +
+        '<button class="link" data-i="' + i + '" data-a="1">اعتماد</button>' +
+        '<button class="link" data-i="' + i + '" data-a="0">رفض</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function(b){
+      b.onclick = function(){
+        var r = pending[Number(b.getAttribute('data-i'))];
+        var act = b.getAttribute('data-a') === '1' ? 'approveEntry' : 'rejectEntry';
+        call(act, { tab: r.tab, id: r.id }).then(function(){ toast('تم'); renderPending(); }).catch(handle);
+      };
+    });
+  }).catch(handle);
+}
+
+function renderDeleted(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المحذوفون</div><span style="width:52px"></span></div>' +
+    '<div class="card"><div id="dlist"><span class="spin"></span></div></div>';
+  $('back').onclick = renderSettings;
+  call('deletedList', {}).then(function(d){
+    var box = $('dlist'); if (!box) return;
+    var rows = ((d && d.entries) || []).filter(function(e){ return !e.restored_at && e.tab === 'new code'; });
+    if (!rows.length) { box.innerHTML = '<p class="muted">مفيش مرضى محذوفين.</p>'; return; }
+    box.innerHTML = rows.map(function(e, i){
+      return '<div class="rec"><div><b>' + esc(e.patient_id) + '</b> · اتحذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
+        '<div class="row" style="margin-top:8px"><button class="link" data-i="' + i + '">استرجاع</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function(b){
+      b.onclick = function(){
+        var e = rows[Number(b.getAttribute('data-i'))];
+        call('restorePatient', { patient_id: e.patient_id }).then(function(r){
+          toast('رجع · ' + esc(r.restored) + ' صف'); renderDeleted(); syncAll().catch(function(){});
+        }).catch(handle);
+      };
+    });
+  }).catch(handle);
+}
 
 function renderGuide(){
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">دليل الاستخدام</div><span style="width:52px"></span></div>';
