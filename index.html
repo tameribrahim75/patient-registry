@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5c8c">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png" sizes="192x192">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="سجل المرضى">
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#12203a; --muted:#6b7a90; --line:#dde3ec;
+    --brand:#0f5c8c; --brand-dark:#0a4468; --ok:#12805c; --warn:#b4451f; --chip:#eef3f9;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    font-size:17px;line-height:1.5}
+  body{padding-bottom:90px}
+  .wrap{max-width:640px;margin:0 auto;padding:14px}
+  h1{font-size:21px;margin:6px 0 2px}
+  h2{font-size:17px;margin:22px 0 8px;color:var(--muted);font-weight:600}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:10px;align-items:center}
+  label{display:block;font-size:14px;color:var(--muted);margin:0 0 6px}
+  input,select,textarea{width:100%;font-size:17px;font-family:inherit;padding:13px 12px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);border-color:var(--brand)}
+  input[readonly]{background:#f1f4f8;color:var(--muted)}
+  select{direction:ltr;text-align:right}
+  .field{margin-bottom:14px}
+  .err{color:var(--warn);font-size:13px;margin-top:4px;min-height:0}
+  button{font-family:inherit;font-size:17px;border:0;border-radius:14px;padding:15px 16px;
+    background:var(--brand);color:#fff;font-weight:600;width:100%;cursor:pointer}
+  button:active{background:var(--brand-dark)}
+  button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+  button.link{background:none;color:var(--brand);font-weight:500;padding:8px;width:auto}
+  button[disabled]{opacity:.55}
+  .bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:20}
+  .bar .wrap{padding:0}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+  .tabs button{padding:20px 12px;font-size:16px;line-height:1.35}
+  .tabs button svg{display:block;margin:0 auto 6px;opacity:.95}
+  .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .list{margin:0;padding:0;list-style:none}
+  .list li{border-bottom:1px solid var(--line);padding:12px 4px;cursor:pointer}
+  .list li:last-child{border-bottom:0}
+  .list .nm{font-weight:600}
+  .list .meta{color:var(--muted);font-size:13px;margin-top:2px;direction:ltr;text-align:right;unicode-bidi:plaintext}
+  .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12px;
+    color:var(--brand);margin-inline-start:6px;direction:ltr}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;font-weight:600;unicode-bidi:plaintext}
+
+  /* ---- desktop / laptop ---- */
+  @media (min-width: 980px){
+    body{padding-bottom:24px}
+    .wrap{max-width:920px;padding:22px}
+    .card{padding:18px}
+    .tabs{grid-template-columns:repeat(4,1fr)}
+    .bar{position:sticky;bottom:0;background:transparent;border-top:0;padding:0}
+    .bar .wrap{max-width:920px;padding:0 0 18px}
+    .bar button{max-width:340px;margin-inline-end:auto;display:block}
+    .card.formcard{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:start}
+    .card.formcard>.field:first-child{grid-column:1 / -1}
+    .card.formcard>p{grid-column:1 / -1}
+    .list li{padding:14px 6px}
+    .hdr{max-width:920px;margin:0 auto}
+  }
+  .toast{position:fixed;inset-inline:14px;bottom:96px;background:#0c2b3f;color:#fff;padding:14px 16px;
+    border-radius:14px;font-size:15px;opacity:0;transform:translateY(8px);transition:.18s;z-index:40;
+    pointer-events:none;text-align:center}
+  .toast.show{opacity:1;transform:none}
+  .toast.bad{background:#7c2d12}
+  .hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+  .hdr .ttl{font-size:19px;font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  .center{text-align:center}
+  .pad{padding:8px 0}
+  .hidden{display:none!important}
+  .spin{display:inline-block;width:16px;height:16px;border:2px solid #cfd9e6;border-top-color:var(--brand);
+    border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .rec{display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
+  .rec:last-child{border-bottom:0}
+  .rec .id{direction:ltr;unicode-bidi:plaintext;font-weight:600}
+  #statsbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  @media(min-width:780px){#statsbody{grid-template-columns:1fr 1fr}#statsbody>p,#statsbody>.brandfooter{grid-column:1/-1}}
+  /* صفوف فلتر الاستعلام الحر */
+  .qrow{display:grid;grid-template-columns:1fr 1fr 44px;gap:6px;margin-bottom:8px;align-items:center}
+  .qrow select,.qrow input{width:100%;min-width:0;font-size:15px;padding:10px}
+  .qrow .qf{grid-column:1/-1}
+  .qrow .qx{width:44px;padding:10px 0;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--warn);font-size:16px;cursor:pointer}
+  /* أعمدة رأسية: كل عمود بقيمته وفوقه رقمه، والقائمة الطويلة تتزحلق أفقيًا
+     على الموبايل بدل ما تتزنق أو تتقطع */
+  .colchart{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 6px;padding:8px 2px 2px}
+  .colchart .col{flex:0 0 46px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+  .colchart .colval{font-size:11px;color:#6b7280;line-height:1.2;margin-bottom:3px;white-space:nowrap}
+  .colchart .coltrack{height:104px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+  .colchart .colbar{display:block;width:100%;max-width:30px;border-radius:5px 5px 0 0;min-height:2px}
+  .colchart .collabel{font-size:10px;color:#374151;margin-top:5px;width:100%;height:2.8em;line-height:1.25;overflow:hidden;text-align:center;word-break:break-word}
+  .statcard{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;min-width:0;overflow:hidden}
+  .stattitle{font-weight:700;font-size:15px;color:#111827;margin-bottom:6px}
+  .statbig{font-size:26px;font-weight:800;color:#0f172a;margin-bottom:4px}
+  .statnote{font-size:12px;color:#6b7280;margin-bottom:8px}
+  .stattable{overflow-x:auto;max-width:100%;margin-top:6px;-webkit-overflow-scrolling:touch}
+  .stattable table{border-collapse:collapse;width:100%;min-width:max-content;font-size:12px}
+  .stattable th,.stattable td{border-bottom:1px solid #eef2f7;padding:6px 8px;text-align:right;white-space:nowrap}
+  .stattable th{background:#f8fafc;font-weight:600;color:#374151}
+  .brandfooter{text-align:center;font-size:12px;color:#9ca3af;padding:16px 0 4px}
+  .warnbox{background:#fff5ee;border:1px solid #f3c9b4;color:#8a3a12;border-radius:12px;padding:12px;font-size:14px}
+/* طباعة الشاشة الحالية أو حفظها PDF: من غير الهيدر والأزرار، وبكروت ما تتقسمش على صفحتين */
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff !important}
+  .hdr,.bar,.tabs,.toast,.warnbox,.spin{display:none !important}
+  #app{padding:0 !important;max-width:none !important}
+  .card,.statcard{box-shadow:none !important;border:1px solid #d1d5db !important;break-inside:avoid;page-break-inside:avoid}
+  #statsbody{display:block !important}
+  .statcard{margin:0 0 8px !important}
+  .stattable,.colchart{overflow:visible !important}
+  .colchart{flex-wrap:wrap !important}
+  /* لو طباعة «من غير خلفيات»، العمود يفضل باين بحدوده */
+  .colchart .colbar{border:1px solid #374151 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .stattable table{min-width:0 !important}
+  .brandfooter{padding-top:10px !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="center pad"><span class="spin"></span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>window.__APP_URL__='https://script.google.com/macros/s/AKfycbxtwVjn1VartZCZpeX-83Krx2742xx6yWFDbT3YIBneekVmu0GE6hlH1rHfjZo-IyCh/exec';</script>
+<script>
+/* ------------------------------------------------------------------ icons */
+var ICON = {
+  surgery: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l7-7"/><path d="M13 11l6-6 3 3-6 6z"/><path d="M11 13l3 3"/></svg>',
+  pathology: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16"/><path d="M8 21v-5a6 6 0 016-6h1"/><path d="M12 10V4h4"/><path d="M9 7h6"/></svg>',
+  chemo: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l5-5"/><path d="M9 15l6-6"/><path d="M7 17l6-6"/><path d="M13 3l8 8"/><path d="M11 5l3-3"/></svg>',
+  mdt: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0112 0"/><circle cx="17.5" cy="9" r="2.4"/><path d="M15 19.5a5.2 5.2 0 016-4"/></svg>'
+};
+
+/* ------------------------------------------------------------------ utils */
+var TOKEN_KEY = 'pr_token';
+var STATE = { token: localStorage.getItem(TOKEN_KEY) || '', codes: {}, nationalities: [], counts: {}, next: {}, screen: 'home', patient: null, back: null };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+function el(html){ var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+function ltr(x){ return '<span dir="ltr" style="unicode-bidi:isolate">' + esc(x) + '</span>'; }
+function toast(msg, bad){
+  var t = $('toast'); t.innerHTML = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.className = 'toast'; }, 3200);
+}
+var APP_URL = window.__APP_URL__ || (location.origin + location.pathname);
+function call(action, payload){
+  return fetch(APP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: action, payload: payload || {}, token: STATE.token })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(res){
+    if (!res) return Promise.reject({ code: 'EMPTY', message: 'مفيش رد من السيرفر' });
+    if (!res.ok) return Promise.reject(res);
+    return res.data;
+  }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، جرب تاني' }); });
+}
+var BUILD = 'إصدار 1.2.3 - إحصائيات - المحافظة - 30 ديسمبر 2026';
+function normAr(s){
+  return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0) - 0x0660); })
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function online(){ return navigator.onLine !== false; }
+
+/* ---- offline queue ---- */
+function readQueue(){ try { return JSON.parse(localStorage.getItem('pr_queue') || '[]'); } catch (e) { return []; } }
+function writeQueue(q){ try { localStorage.setItem('pr_queue', JSON.stringify(q)); } catch (e) {} }
+function enqueue(action, payload){
+  var q = readQueue();
+  q.push({ id: 'q' + Date.now() + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
+           action: action, payload: payload, status: 'pending' });
+  writeQueue(q); updateQueueBadge();
+}
+function dropFromQueue(id){ writeQueue(readQueue().filter(function(it){ return it.id !== id; })); updateQueueBadge(); }
+function pendingCount(){ return readQueue().length; }
+function updateQueueBadge(){
+  var n = pendingCount();
+  var b = $('qbadge');
+  if (b) { b.textContent = n ? (n + ' في الانتظار ⏳') : ''; b.className = n ? 'chip warn' : 'hidden'; }
+}
+var SYNCING = false;
+function syncQueue(){
+  if (SYNCING) return Promise.resolve(0);
+  var q = readQueue();
+  if (!q.length || !online()) { updateQueueBadge(); return Promise.resolve(0); }
+  SYNCING = true;
+  var done = 0, stop = false;
+  return q.reduce(function(p, it){
+    return p.then(function(){
+      if (stop) return;
+      return call(it.action, it.payload).then(function(){ dropFromQueue(it.id); done++; },
+        function(err){
+          if (err && err.code === 'NET') { stop = true; return; }
+          dropFromQueue(it.id);
+          toast('سجل من غير مزامنة: ' + ((err && err.message) || 'خطأ'), true);
+        });
+    });
+  }, Promise.resolve()).then(function(){
+    SYNCING = false;
+    if (done) toast('تم رفع ' + done + ' سجل من اللي اتسجل أوفلاين');
+    return done;
+  }, function(e){ SYNCING = false; throw e; });
+}
+/* save that survives a dead connection */
+function saveOrQueue(action, payload, onOk){
+  return call(action, payload).then(onOk, function(err){
+    if (err && err.code === 'NET') {
+      enqueue(action, payload);
+      return onOk({ queued: true });
+    }
+    throw err;
+  });
+}
+
+/* ---- offline patient index ---- */
+function saveIndex(rows, at){
+  try { localStorage.setItem('pr_index', JSON.stringify(rows)); localStorage.setItem('pr_index_at', at || new Date().toISOString()); } catch (e) {}
+}
+function cachedIndex(){ try { return JSON.parse(localStorage.getItem('pr_index') || '[]'); } catch (e) { return []; } }
+function refreshIndex(){
+  if (!online()) return Promise.resolve();
+  var at = localStorage.getItem('pr_index_at');
+  if (at && (Date.now() - new Date(at).getTime()) < 12 * 3600 * 1000 && cachedIndex().length) return Promise.resolve();
+  return call('index', {}).then(function(d){ saveIndex(d.rows, d.built_at); }).catch(function(){});
+}
+
+/* ---- local database on the device: everything works with no internet ---- */
+var LDB = (function(){
+  var p = null;
+  function open(){
+    if (p) return p;
+    p = new Promise(function(res, rej){
+      var rq = indexedDB.open('registry', 1);
+      rq.onupgradeneeded = function(){
+        var db = rq.result;
+        if (!db.objectStoreNames.contains('patients')) db.createObjectStore('patients', { keyPath: 'patient_id' });
+        if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'key' });
+      };
+      rq.onsuccess = function(){ res(rq.result); };
+      rq.onerror = function(){ rej(rq.error); };
+    });
+    return p;
+  }
+  function store(name, mode){ return open().then(function(db){ return db.transaction(name, mode).objectStore(name); }); }
+  function putMany(name, items){
+    return store(name, 'readwrite').then(function(st){
+      return new Promise(function(res, rej){
+        var t = st.transaction;
+        items.forEach(function(it){ st.put(it); });
+        t.oncomplete = function(){ res(items.length); };
+        t.onerror = function(){ rej(t.error); };
+      });
+    });
+  }
+  function all(name){
+    return store(name, 'readonly').then(function(st){
+      return new Promise(function(res, rej){
+        var rq = st.getAll();
+        rq.onsuccess = function(){ res(rq.result || []); };
+        rq.onerror = function(){ rej(rq.error); };
+      });
+    });
+  }
+  function get(name, key){
+    return store(name, 'readonly').then(function(st){
+      return new Promise(function(res, rej){
+        var rq = st.get(key);
+        rq.onsuccess = function(){ res(rq.result || null); };
+        rq.onerror = function(){ rej(rq.error); };
+      });
+    });
+  }
+  return { open: open, putMany: putMany, all: all, get: get };
+})();
+
+var TAB_OF = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'chemotherapy', mdt: 'MDT' };
+var KIND_OF = { 'Surgery': 'surgery', 'Pathology': 'pathology', 'chemotherapy': 'chemo', 'MDT': 'mdt' };
+function L2(x){ return x == null ? '' : String(x).trim(); }
+
+/* one row of a tab -> a local record */
+function recFromRow(tab, r){
+  var kind = KIND_OF[tab];
+  var o = { key: '', kind: kind, by_short: (tab === 'chemotherapy' || tab === 'MDT') };
+  if (tab === 'Surgery') { o.patient_id = L2(r[2]); o.id = L2(r[3]); o.date = L2(r[0]); o.notes = L2(r[4]); }
+  else if (tab === 'Pathology') { o.patient_id = L2(r[1]); o.id = L2(r[2]); o.tumor = L2(r[7]); o.type = L2(r[8]); o.lab = L2(r[9]); o.notes = L2(r[10]); }
+  else { o.patient_id = L2(r[2]); o.id = L2(r[3]); o.date = L2(r[0]); }
+  o.key = kind + '|' + o.id;
+  return o;
+}
+/* the records shown on a patient card, from the device */
+function localRecordsFor(patient){
+  return LDB.all('records').then(function(rs){
+    var out = { surgery: [], pathology: [], chemo: [], mdt: [] };
+    rs.forEach(function(r){
+      if (!r) return;
+      var key = r.by_short ? patient.short_no : patient.patient_id;
+      if (r.patient_id === key) out[r.kind].push(r);
+    });
+    return out;
+  });
+}
+function saveLocalPatient(d){
+  if (!d || !d.patient) return Promise.resolve();
+  var recs = [];
+  var map = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'chemotherapy', mdt: 'MDT' };
+  Object.keys(map).forEach(function(k){
+    (d.records && d.records[k] || []).forEach(function(r){
+      var o = { key: k + '|' + r.id, kind: k, patient_id: d.patient.patient_id, id: r.id,
+                date: r.date || '', notes: r.notes || '', tumor: r.tumor || '', type: r.type || '',
+                lab: r.lab || '', by_short: (k === 'chemo' || k === 'mdt') };
+      if (o.by_short) o.patient_id = d.patient.short_no;
+      recs.push(o);
+    });
+  });
+  return LDB.putMany('patients', [d.patient])
+    .then(function(){ return recs.length ? LDB.putMany('records', recs) : null; })
+    .catch(function(){});
+}
+
+/* pull the whole registry down to the device, tab by tab */
+var SYNC_TABS = ['new code', 'Surgery', 'Pathology', 'chemotherapy', 'MDT'];
+function syncAll(onStep){
+  if (!online()) return Promise.resolve(false);
+  var i = 0;
+  return SYNC_TABS.reduce(function(p, tab){
+    return p.then(function(){
+      i++;
+      if (onStep) onStep(i, SYNC_TABS.length, tab);
+      return call('dump', { tab: tab }).then(function(d){
+        var rows = (d && d.rows) || [];
+        if (tab === 'new code') return LDB.putMany('patients', rows);
+        return LDB.putMany('records', rows.map(function(r){ return recFromRow(tab, r); }));
+      }).catch(function(){});
+    });
+  }, Promise.resolve()).then(function(){
+    localStorage.setItem('pr_db_at', new Date().toISOString());
+    return true;
+  });
+}
+function dbAge(){
+  var at = localStorage.getItem('pr_db_at');
+  return at ? new Date(at) : null;
+}
+function dbStale(hours){
+  var at = dbAge();
+  return !at || (Date.now() - at.getTime()) > hours * 3600 * 1000;
+}
+/* Same ranking as the server: every word of the query, in any order, finds the patient.
+   «ناهد نفيس» must find «ناهد محمد نفيس امام» - a plain substring test misses it. */
+function scoreMatch(name, file, short, q){
+  var qq = normAr(q);
+  if (!qq) return 0;
+  var n = normAr(name), f = normAr(file), s = normAr(short);
+  if (f === qq || s === qq) return 100;
+  if (f.indexOf(qq) === 0 || s.indexOf(qq) === 0) return 95;
+  if (n === qq) return 90;
+  if (n.indexOf(qq) === 0) return 85;
+  var parts = qq.split(' ').filter(Boolean), hit = 0, pos = -1, ordered = true;
+  for (var i = 0; i < parts.length; i++) {
+    if (n.indexOf(parts[i]) !== -1) hit++;
+    var at = n.indexOf(parts[i], pos + 1);
+    if (at === -1) ordered = false; else pos = at;
+  }
+  if (parts.length && hit === parts.length) return ordered ? 78 - (n.length > 40 ? 2 : 0) : 70;
+  if (hit > 0) return 40 + hit;
+  if (n.indexOf(qq) !== -1) return 30;
+  return 0;
+}
+
+function localSearch(q){
+  return LDB.all('patients').then(function(ps){
+    var scored = [];
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      if (!p.name && !p.patient_id) continue;
+      var sc = scoreMatch(p.name, p.patient_id, p.short_no, q);
+      if (sc > 0) scored.push({ p: p, s: sc, i: i });
+    }
+    scored.sort(function(a, b){ return b.s - a.s || a.i - b.i; });
+    return scored.slice(0, 100).map(function(x){ x.p.offline = true; return x.p; });
+  });
+}
+
+function offlineSearch(q){
+  var scored = [];
+  cachedIndex().forEach(function(r, i){
+    var sc = scoreMatch(r[0], r[2], r[1], q);
+    if (sc > 0) scored.push({ r: r, s: sc, i: i });
+  });
+  scored.sort(function(a, b){ return b.s - a.s || a.i - b.i; });
+  return scored.slice(0, 100).map(function(x){
+    var r = x.r;
+    return { name: r[0], short_no: r[1], patient_id: r[2], age: r[3], tumor: r[4], type: r[5], offline: true };
+  });
+}
+
+function handle(err){
+  if (err && (err.code === 'AUTH' || err.code === 'EMPTY')) { STATE.token = ''; localStorage.removeItem(TOKEN_KEY); renderGate(); return; }
+  toast((err && err.message) || 'حصلت مشكلة', true);
+}
+function today(){ var d = new Date(); var m = d.getMonth()+1, day = d.getDate();
+  return d.getFullYear() + '-' + (m<10?'0':'') + m + '-' + (day<10?'0':'') + day; }
+function codeLabel(list, code){
+  var arr = STATE.codes[list] || [];
+  for (var i=0;i<arr.length;i++) if (arr[i].code === code) return arr[i].label_ar ? (arr[i].code + ' — ' + arr[i].label_ar) : arr[i].code;
+  return code || '';
+}
+function opts(list, selected, blank){
+  var arr = STATE.codes[list] || [];
+  var h = blank ? '<option value="">' + esc(blank) + '</option>' : '';
+  arr.forEach(function(o){
+    h += '<option value="' + esc(o.code) + '"' + (o.code === selected ? ' selected' : '') + '>' +
+      esc(o.label_ar ? o.code + ' — ' + o.label_ar : o.code) + '</option>';
+  });
+  if (selected && !arr.some(function(o){ return o.code === selected; }))
+    h += '<option value="' + esc(selected) + '" selected>' + esc(selected) + '</option>';
+  return h;
+}
+function natCode(tabCode){ return '-N' + String(tabCode || '').replace(/^-?N?/, ''); }
+function natOpts(selected){
+  var h = '';
+  STATE.nationalities.forEach(function(n){
+    var v = natCode(n.code);
+    h += '<option value="' + esc(v) + '"' + (v === selected ? ' selected' : '') + '>' + esc(n.country) + '</option>';
+  });
+  if (selected && !STATE.nationalities.some(function(n){ return natCode(n.code) === selected; }))
+    h += '<option value="' + esc(selected) + '" selected>' + esc(selected) + '</option>';
+  return h;
+}
+
+/* محافظات مصر - القيمة اللي بتتخزن في الشيت هي الاسم نفسه */
+var GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية',
+  'البحيرة', 'المنوفية', 'الغربية', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية',
+  'السويس', 'شمال سيناء', 'جنوب سيناء', 'البحر الأحمر', 'الفيوم', 'بني سويف', 'المنيا',
+  'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'الوادي الجديد', 'مطروح', 'خارج مصر'];
+function govOpts(selected){
+  var h = '<option value="">— بدون —</option>';
+  GOVERNORATES.forEach(function(g){
+    h += '<option value="' + esc(g) + '"' + (g === selected ? ' selected' : '') + '>' + esc(g) + '</option>';
+  });
+  if (selected && GOVERNORATES.indexOf(selected) === -1)
+    h += '<option value="' + esc(selected) + '" selected>' + esc(selected) + '</option>';
+  return h;
+}
+
+/* ------------------------------------------------------------------ gate */
+function renderGate(msg){
+  $('app').innerHTML =
+    '<div style="height:12vh"></div>' +
+    '<h1 class="center">سجل المرضى</h1>' +
+    '<p class="sub center">ادخل كود الدخول</p>' +
+    '<div class="card">' +
+      '<div class="field"><input id="code" type="tel" inputmode="numeric" autocomplete="off" ' +
+        'placeholder="••••••" style="text-align:center;font-size:26px;letter-spacing:8px"></div>' +
+      '<div class="err" id="gateErr">' + esc(msg || '') + '</div>' +
+      '<button id="go">دخول</button>' +
+    '</div>' +
+    '<p class="center muted" style="font-size:12px;margin-top:18px">' + esc(BUILD) + '</p>';
+  $('code').focus();
+  $('go').onclick = function(){
+    var c = ($('code').value || '').replace(/\s/g,'');
+    if (!c) return;
+    $('go').disabled = true; $('go').textContent = '...';
+    call('login', { code: c }).then(function(d){
+      STATE.token = d.token; localStorage.setItem(TOKEN_KEY, d.token); boot();
+    }).catch(function(e){
+      $('go').disabled = false; $('go').textContent = 'دخول';
+      $('gateErr').textContent = e.message || 'الكود غلط';
+    });
+  };
+  $('code').onkeydown = function(e){ if (e.key === 'Enter') $('go').click(); };
+}
+
+function renderSetup(){
+  $('app').innerHTML =
+    '<div style="height:8vh"></div>' +
+    '<h1 class="center">إعداد أول مرة</h1>' +
+    '<p class="sub center">اختار كود دخول للسجل (٤ أرقام أو أكتر). الكود ده بيمنع أي حد تاني يفتح البيانات.</p>' +
+    '<div class="card">' +
+      '<div class="field"><label>كود الدخول</label><input id="c1" type="tel" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:6px"></div>' +
+      '<div class="field"><label>تأكيد الكود</label><input id="c2" type="tel" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:6px"></div>' +
+      '<div class="err" id="sErr"></div>' +
+      '<button id="sgo">حفظ وابدأ</button>' +
+    '</div>' +
+    '<p class="muted center">الشاشة دي بتظهر مرة واحدة بس. بعد كده الفتح بكود الدخول.</p>';
+  $('sgo').onclick = function(){
+    var a = ($('c1').value||'').replace(/\s/g,''), b = ($('c2').value||'').replace(/\s/g,'');
+    if (!/^\d{4,12}$/.test(a)) { $('sErr').textContent = 'الكود لازم ٤ أرقام على الأقل'; return; }
+    if (a !== b) { $('sErr').textContent = 'الكودين مش زي بعض'; return; }
+    $('sgo').disabled = true;
+    call('setupCode', { code: a }).then(function(d){
+      STATE.token = d.token; localStorage.setItem(TOKEN_KEY, d.token); boot();
+    }).catch(function(e){ $('sgo').disabled = false; $('sErr').textContent = e.message || 'حصلت مشكلة'; });
+  };
+}
+
+/* ------------------------------------------------------------------ home */
+function renderHome(){
+  var c = STATE.counts || {};
+  $('app').innerHTML =
+    '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
+      '<button class="link" id="sync" title="تحديث البيانات">⟳</button>' +
+      '<button class="link" id="gear">⚙︎</button></div>' +
+    '<p class="sub">' + (c['new code']||0) + ' مريض · ' + (c['Surgery']||0) + ' عملية · ' +
+      (c['Pathology']||0) + ' باثولوجي · ' + (c['chemotherapy']||0) + ' كيماوي · ' + (c['MDT']||0) + ' MDT</p>' +
+    '<div id="qbadge" class="hidden"></div>' +
+    (online() ? '' : '<div class="warnbox" id="netwarn" style="margin-bottom:12px">مفيش نت: التطبيق شغال من النسخة اللي على الجهاز، وأي حاجة تسجلها هتترفع لوحدها أول ما النت يرجع.</div>') +
+    '<div class="card">' +
+      '<div class="field" style="margin:0"><input id="q" type="search" placeholder="اكتب اسم المريض أو رقم الملف" autocomplete="off"></div>' +
+    '</div>' +
+    '<div class="row" style="margin-bottom:14px">' +
+      '<button class="ghost" id="newp" style="margin:0">+ مريض جديد</button>' +
+      '<button class="ghost" id="xlsx" style="margin:0">تصدير إكسل</button>' +
+      '<button class="ghost" id="stats" style="margin:0">إحصائيات</button>' +
+      '<button class="ghost" id="qry" style="margin:0">استعلام حر</button>' +
+    '</div>' +
+    '<div id="results"></div>' +
+    '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' +
+    brandFooter();
+
+  $('gear').onclick = renderSettings;
+  /* manual refresh: push anything pending, then pull all five tabs again */
+  $('sync').onclick = function(){
+    var b = $('sync');
+    if (!online()) { toast('مفيش نت — التحديث محتاج اتصال', true); return; }
+    b.disabled = true; b.textContent = '…';
+    syncQueue().then(function(){
+      return syncAll(function(i, n, tab){ var e = $('sync'); if (e) e.textContent = i + '/' + n; });
+    }).then(function(){
+      b.disabled = false; b.textContent = '⟳';
+      var n = (STATE.counts && STATE.counts['new code']) || '';
+      toast('التحديث خلص' + (n ? ' · ' + n + ' مريض' : ''));
+    }).catch(function(){
+      b.disabled = false; b.textContent = '⟳';
+      toast('التحديث وقف، جرب تاني', true);
+    });
+  };
+  $('newp').onclick = function(){ renderPatientForm(null); };
+  $('xlsx').onclick = function(){ exportExcel($('xlsx')); };
+  $('stats').onclick = function(){ renderStats(); };
+  $('qry').onclick = renderQuery;
+  $('sumBtn').onclick = renderSumForm;
+
+  var q = $('q');
+  var timer = null;
+  q.oninput = function(){
+    clearTimeout(timer);
+    var v = q.value.trim();
+    if (v.length < 2) { $('results').innerHTML = ''; return; }
+    timer = setTimeout(function(){ doSearch(v); }, 350);
+  };
+  q.onkeydown = function(e){ if (e.key === 'Enter') { clearTimeout(timer); doSearch(q.value.trim()); } };
+  q.focus();
+}
+
+function chipFor(p){
+  var t = p.tumor && p.tumor.indexOf('00000') === -1 ? p.tumor : '';
+  var y = p.type && p.type.indexOf('00000') === -1 ? p.type : '';
+  var s = [t, y].filter(Boolean).join(' · ');
+  return s ? '<span class="chip">' + esc(s) + '</span>' : '';
+}
+
+function doSearch(v){
+  var box = $('results');
+  box.innerHTML = '<div class="center pad"><span class="spin"></span></div>';
+  var done = function(d, offlineMode){
+    if (!d.results.length) { box.innerHTML = '<div class="card center muted">مفيش نتايج لـ «' + esc(v) + '»' + (offlineMode ? ' في الكاش الأوفلاين' : '') + '</div>'; return; }
+    var note = d.results.length + ' نتيجة' +
+      (d.total && d.total > d.results.length ? ' من ' + d.total + ' - زوّد حرفين لو مش لاقيه' : '');
+    var h = '<div class="muted" style="margin:0 2px 8px">' + esc(note) + '</div><div class="card"><ul class="list">';
+    d.results.forEach(function(p){
+      h += '<li data-id="' + esc(p.patient_id) + '">' +
+        '<div class="nm">' + esc(p.name) + chipFor(p) + '</div>' +
+        '<div class="meta">' + esc(p.patient_id) + (p.age !== '' ? ' · ' + esc(p.age) + ' سنة' : '') + '</div></li>';
+    });
+    h += '</ul></div>';
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('li'), function(li){
+      li.onclick = function(){ openPatient(li.getAttribute('data-id')); };
+    });
+  };
+  if (!online()) {
+    localSearch(v).then(function(rows){
+      if (rows.length) { done({ results: rows }, true); return; }
+      var idx = offlineSearch(v);
+      if (idx.length) { done({ results: idx }, true); return; }
+      LDB.all('patients').then(function(ps){
+        box.innerHTML = '<div class="card center muted">مفيش نت ومفيش نتايج محفوظة لـ «' + esc(v) + '»<br><span style="font-size:12px">' +
+          'النسخة اللي على الجهاز فيها ' + ps.length + ' مريض · ' + esc(BUILD) + '</span></div>';
+      }).catch(function(){});
+    }).catch(function(){ box.innerHTML = '<div class="card center muted">مشكلة في النسخة المحلية</div>'; });
+    return;
+  }
+  call('search', { q: v }).then(function(d){ done(d, false); }).catch(function(e){
+    if (e && e.code === 'NET') {
+      localSearch(v).then(function(rows){
+        if (rows.length) { done({ results: rows }, true); return; }
+        var idx = offlineSearch(v);
+        if (idx.length) { done({ results: idx }, true); return; }
+        box.innerHTML = '<div class="card center muted">مفيش نت ومفيش نتايج محفوظة لـ «' + esc(v) + '»</div>';
+      }).catch(function(){
+        var idx = offlineSearch(v);
+        if (idx.length) { done({ results: idx }, true); return; }
+        box.innerHTML = '<div class="card center muted">مفيش نت ومفيش نتايج محفوظة لـ «' + esc(v) + '»</div>';
+      });
+      return;
+    }
+    box.innerHTML = ''; handle(e);
+  });
+}
+
+/* --------------------------------------------------------------- patient */
+function openPatient(id){
+  if (STATE.patient && STATE.patient.patient_id === id && STATE.records) { renderPatient(); return; }
+  $('app').innerHTML = '<div class="center pad"><span class="spin"></span></div>';
+  call('patient', { patient_id: id }).then(function(d){
+    if (!d.patient) { toast('المريض مش موجود', true); renderHome(); return; }
+    STATE.patient = d.patient; STATE.records = d.records;
+    saveLocalPatient(d);
+    renderPatient();
+  }).catch(function(e){
+    if (e && e.code === 'NET') { openLocal(id); return; }
+    handle(e);
+  });
+}
+/* open a patient from the device when there is no network */
+function openLocal(id){
+  LDB.get('patients', id).then(function(p){
+    if (!p) { toast('المريض ده مش محفوظ على الجهاز', true); renderHome(); return; }
+    return localRecordsFor(p).then(function(recs){
+      STATE.patient = p; STATE.records = recs;
+      renderPatient();
+    });
+  }).catch(function(){ toast('مشكلة في قاعدة البيانات المحلية', true); renderHome(); });
+}
+
+function renderPatient(){
+  var p = STATE.patient, r = STATE.records || {surgery:[],pathology:[],chemo:[],mdt:[]};
+  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
+    '<button class="link" id="edit">تعديل</button></div>' +
+    '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
+    '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
+      esc(p.patient_id) + ' · ' + esc(p.short_no) + '</div>' +
+    '<dl class="kv">' +
+      '<dt>السن</dt><dd>' + (p.age !== '' ? ltr(p.age) : '—') + '</dd>' +
+      '<dt>الجنسية</dt><dd>' + esc(natName(p.nationality_id)) + '</dd>' +
+      '<dt>المحافظة</dt><dd>' + esc(p.governorate || '—') + '</dd>' +
+      '<dt>الورم</dt><dd>' + ltr(p.tumor) + '</dd>' +
+      '<dt>النوع</dt><dd>' + ltr(p.type) + '</dd>' +
+      '<dt>الحالة</dt><dd>' + ltr(p.status_id) + '</dd>' +
+    '</dl></div>' +
+    '<div class="tabs">' +
+      '<button data-k="surgery">' + ICON.surgery + 'عملية جراحية</button>' +
+      '<button data-k="pathology">' + ICON.pathology + 'باثولوجي</button>' +
+      '<button data-k="chemo">' + ICON.chemo + 'كيماوي</button>' +
+      '<button data-k="mdt">' + ICON.mdt + 'MDT</button>' +
+    '</div>' +
+    section('العمليات', r.surgery, 'surgery') +
+    section('الباثولوجي', r.pathology, 'pathology') +
+    section('الكيماوي', r.chemo, 'chemo') +
+    section('MDT', r.mdt, 'mdt');
+
+  $('app').innerHTML = h;
+  $('back').onclick = renderHome;
+  $('edit').onclick = function(){ renderPatientForm(p); };
+  Array.prototype.forEach.call($('app').querySelectorAll('.tabs button'), function(b){
+    b.onclick = function(){ renderRecordForm(b.getAttribute('data-k'), null); };
+  });
+  Array.prototype.forEach.call($('app').querySelectorAll('.rec'), function(el){
+    el.style.cursor = 'pointer';
+    el.onclick = function(){
+      var kind = el.getAttribute('data-kind');
+      var id = el.getAttribute('data-id');
+      var rec = { id: id, date: el.getAttribute('data-date'), notes: el.getAttribute('data-notes'),
+                  tumor: el.getAttribute('data-tumor'), type: el.getAttribute('data-type'),
+                  lab: el.getAttribute('data-lab'),
+                  seq: (id.split('/')[1] || '1') };
+      renderRecordForm(kind, rec);
+    };
+  });
+}
+
+function section(title, items, kind){
+  var h = '<h2>' + esc(title) + ' (' + items.length + ')</h2><div class="card">';
+  if (!items.length) h += '<div class="muted">لسه مفيش سجلات</div>';
+  items.forEach(function(it){
+    var extra = kind === 'pathology' ? [it.tumor, it.type, it.lab].filter(Boolean).join(' · ') : (it.date || it.notes || '');
+    h += '<div class="rec" data-kind="' + kind + '" data-id="' + esc(it.id) + '" data-row="' + esc(it.row || '') + '"' +
+         ' data-date="' + esc(it.date || '') + '" data-notes="' + esc(it.notes || '') + '"' +
+         ' data-tumor="' + esc(it.tumor || '') + '" data-type="' + esc(it.type || '') + '" data-lab="' + esc(it.lab || '') + '">' +
+         '<span class="id" dir="ltr">' + esc(it.id) + '</span><span class="muted">' + esc(extra) + '</span></div>';
+  });
+  return h + '</div>';
+}
+
+function natName(code){
+  for (var i=0;i<STATE.nationalities.length;i++) if (natCode(STATE.nationalities[i].code) === code) return STATE.nationalities[i].country;
+  return code || '—';
+}
+
+/* ---------------------------------------------------------------- forms */
+function renderPatientForm(p){
+  var isNew = !p;
+  var n = STATE.next || {};
+  var v = p || { nationality_id: '-N01', tumor: '-Tum00000', type: '-Type00000', disease_id: '-BM', status_id: '-111',
+                 patient_id: n.patient_id || '', short_no: n.short_no || '' };
+  $('app').innerHTML =
+    '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + (isNew ? 'مريض جديد' : 'تعديل بيانات') + '</div><span style="width:52px"></span></div>' +
+    '<div class="card formcard">' +
+      field('name', 'الاسم بالكامل', '<input id="f_name" value="' + esc(v.name) + '" autocomplete="off">') +
+      field('age', 'السن', '<input id="f_age" type="tel" inputmode="numeric" value="' + esc(v.age) + '">') +
+      field('nationality_id', 'الجنسية', '<select id="f_nationality_id">' + natOpts(v.nationality_id) + '</select>') +
+      field('governorate', 'المحافظة / المنطقة', '<select id="f_governorate">' + govOpts(v.governorate || '') + '</select>') +
+      field('tumor', 'نوع الورم (Tumor)', '<select id="f_tumor">' + opts('tumor', v.tumor, '— بدون —') + '</select>') +
+      field('type', 'النوع (Type)', '<select id="f_type">' + opts('type', v.type, '— بدون —') + '</select>') +
+      field('disease_id', 'تصنيف المرض (Disease)', '<select id="f_disease_id">' + opts('disease', v.disease_id, '— بدون —') + '</select>') +
+      field('status_id', 'الحالة (Status)', '<select id="f_status_id">' + opts('status', v.status_id, '— بدون —') + '</select>') +
+      field('patient_id', 'رقم الملف', '<input id="f_patient_id" dir="ltr" value="' + esc(v.patient_id) + '">') +
+      field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '">') +
+      '<p class="muted">الرقمين بيتولدوا تلقائي — سيبهم زي ما هما إلا لو عندك رقم جاهز.</p>' +
+    '</div>' +
+    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
+
+  $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
+  $('save').onclick = function(){
+    var data = {};
+    ['name','age','nationality_id','governorate','tumor','type','disease_id','status_id','patient_id','short_no'].forEach(function(k){
+      var e = $('f_' + k); data[k] = e ? e.value.trim() : '';
+    });
+    clearErrors();
+    $('save').disabled = true;
+    var payload = { patient: data };
+    if (!isNew && STATE.patient) payload.original_id = STATE.patient.patient_id;
+    saveOrQueue('savePatient', payload, function(d){
+      if (d.queued) {
+        toast('مفيش نت: المريض اتسجل على الجهاز وهيترفع لوحده');
+        renderHome(); return;
+      }
+      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      STATE.next = d.next || STATE.next;
+      toast('تم الحفظ · ' + ltr(d.patient.patient_id));
+      STATE.patient = d.patient;
+      openPatient(d.patient.patient_id);
+    }).catch(function(e){ $('save').disabled = false; handle(e); });
+  };
+}
+
+function renderRecordForm(kind, editing){
+  var p = STATE.patient;
+  var n = STATE.next || {};
+  var titles = { surgery: 'عملية جراحية', pathology: 'باثولوجي', chemo: 'كيماوي', mdt: 'MDT' };
+  var ids = { surgery: n.surgery_id, pathology: n.pathology_id, chemo: n.chemo_id, mdt: n.mdt_id };
+  var body = '';
+  var e0 = editing || {};
+  if (kind === 'surgery') {
+    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+           field('notes', 'ملاحظات', '<input id="f_notes" value="' + esc(e0.notes || '') + '" placeholder="اختياري">');
+  } else if (kind === 'pathology') {
+    body = field('tumor', 'نوع الورم', '<select id="f_tumor">' + opts('tumor', e0.tumor || p.tumor, 'اختر') + '</select>') +
+           field('type', 'النوع', '<select id="f_type">' + opts('type', e0.type || p.type, '— بدون —') + '</select>') +
+           field('lab', 'المعمل', '<select id="f_lab">' + opts('lab', e0.lab || '', '— بدون —') + '</select>') +
+           field('seq', 'الرقم الفرعي', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">') +
+           field('notes', 'ملاحظات', '<input id="f_notes" value="' + esc(e0.notes || '') + '" placeholder="اختياري">');
+  } else if (kind === 'chemo') {
+    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+           field('seq', 'رقم الجلسة / الدورة', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">');
+  } else {
+    body = field('date', 'تاريخ الجلسة', '<input id="f_date" type="date" value="' + esc(e0.date || today()) + '">') +
+           field('seq', 'رقم جلسة MDT', '<input id="f_seq" type="tel" inputmode="numeric" value="' + esc(e0.seq || '1') + '">');
+  }
+  $('app').innerHTML =
+    '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + titles[kind] + (editing ? ' · تعديل' : '') + '</div><span style="width:52px"></span></div>' +
+    '<p class="sub">' + esc(p.name) + ' · ' + esc(p.patient_id) + '</p>' +
+    '<div class="card formcard">' +
+      '<div class="field"><label>' + (editing ? 'كود السجل' : 'الكود الجديد') + '</label><input readonly dir="ltr" value="' +
+        esc(editing ? editing.id : (kind === 'surgery' ? ids.surgery : kind === 'pathology' ? (ids.pathology + '/1') :
+            kind === 'chemo' ? (ids.chemo + '/1') : (ids.mdt + '/S/1'))) + '"></div>' +
+      body +
+    '</div>' +
+    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
+
+  $('back').onclick = renderPatient;
+  $('save').onclick = function(){
+    var data = { kind: kind, patient_id: p.patient_id, data: {} };
+    ['date','tumor','type','lab','seq','notes'].forEach(function(k){
+      var e = $('f_' + k); if (e) data.data[k] = e.value.trim();
+    });
+    clearErrors(); $('save').disabled = true;
+    var act = editing ? 'updateRecord' : 'saveRecord';
+    if (editing) data.id = editing.id;
+    saveOrQueue(act, data, function(d){
+      if (d.queued) { toast('مفيش نت: السجل اتحفظ على الجهاز وهيترفع لوحده'); renderPatient(); return; }
+      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      STATE.next = d.next || STATE.next;
+      toast('تم الحفظ · ' + ltr(d.id));
+      openPatient(p.patient_id);
+    }).catch(function(e){ $('save').disabled = false; handle(e); });
+  };
+}
+
+function renderSumForm(){
+  $('app').innerHTML =
+    '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">حالة بدون رقم ملف</div><span style="width:52px"></span></div>' +
+    '<div class="card">' +
+      field('name', 'الاسم', '<input id="f_name">') +
+      field('code', 'السبب', '<select id="f_code"><option value="ش.ز">ش.ز</option><option value="ق.ع">ق.ع</option>' +
+        '<option value="و.ن">و.ن</option><option value="حاله خارجيه">حالة خارجية</option></select>') +
+    '</div>' +
+    '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
+  $('back').onclick = renderHome;
+  $('save').onclick = function(){
+    clearErrors(); $('save').disabled = true;
+    saveOrQueue('saveSum', { name: $('f_name').value.trim(), code: $('f_code').value }, function(d){
+      if (d.queued) { toast('مفيش نت: اتحفظ على الجهاز وهيترفع لوحده'); renderHome(); return; }
+      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      toast('تم الحفظ'); renderHome();
+    }).catch(function(e){ $('save').disabled = false; handle(e); });
+  };
+}
+
+
+/* ---- Excel export (real .xlsx, built on the device, works offline) ---- */
+var CRC_TABLE = (function(){
+  var t = new Int32Array(256);
+  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; }
+  return t;
+})();
+function crc32(buf){
+  var c = -1;
+  for (var i = 0; i < buf.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ buf[i]) & 0xFF];
+  return (c ^ -1) >>> 0;
+}
+function utf8(str){ return new TextEncoder().encode(str); }
+function zipStore(files){
+  var parts = [], central = [], offset = 0;
+  files.forEach(function(f){
+    var name = utf8(f.name), data = f.data, crc = crc32(data);
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    var ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+    ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  var cdSize = central.reduce(function(a, b){ return a + b.length; }, 0);
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xmlEsc(v){
+  return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; });
+}
+function sheetXml(rows){
+  var body = rows.map(function(r, ri){
+    var cells = r.map(function(v, ci){
+      var ref = String.fromCharCode(65 + (ci % 26)) + (ri + 1);
+      if (v === null || v === undefined || v === '') return '';
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + (ri + 1) + '">' + cells + '</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + body + '</sheetData></worksheet>';
+}
+function buildXlsx(sheets){
+  var names = sheets.map(function(s){ return s.name; });
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    sheets.map(function(s, i){ return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') +
+    '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    sheets.map(function(s, i){ return '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') +
+    '</sheets></workbook>';
+  var wbrels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map(function(s, i){ return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+    '</Relationships>';
+  var files = [
+    { name: '[Content_Types].xml', data: utf8(ct) },
+    { name: '_rels/.rels', data: utf8(rels) },
+    { name: 'xl/workbook.xml', data: utf8(wb) },
+    { name: 'xl/_rels/workbook.xml.rels', data: utf8(wbrels) }
+  ];
+  sheets.forEach(function(s, i){ files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(sheetXml(s.rows)) }); });
+  return zipStore(files);
+}
+/* الأسماء لاتينية عن قصد: المتصفحات (و Electron) بتستبدل أي اسم فيه حروف
+   عربية بـ «download» من غير امتداد، والملف بيبقى مش قابل للفتح بالدبل كليك. */
+function downloadBlob(blob, filename){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+/* ------------------------------------------------------------- statistics
+   Everything is computed on the device from the local database, so it works
+   with no connection. Numbers only come from columns that actually hold data;
+   a field that is blank in the sheet is counted as «غير مسجل» and never hidden. */
+var STATS = { patients: [], records: [], ready: false };
+
+function statsLoad(){
+  return Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
+    STATS.patients = r[0] || []; STATS.records = r[1] || []; STATS.ready = true;
+    return STATS;
+  });
+}
+function pMonth(p){
+  var m = /-(\d{2})(\d{2})$/.exec(String((p && p.patient_id) || ''));
+  return m ? { m: Number(m[1]), y: 2000 + Number(m[2]), key: '20' + m[2] + '-' + m[1] } : null;
+}
+function ageBand(a){
+  if (a === '' || a == null) return 'غير مسجل';
+  var n = parseInt(a, 10);
+  if (isNaN(n)) return 'غير مسجل';
+  if (n >= 80) return '80+';
+  var b = Math.floor(n / 10) * 10;
+  return b + '-' + (b + 9);
+}
+function tally(list, keyFn){
+  var m = {};
+  list.forEach(function(x){
+    var k = keyFn(x);
+    if (k === null || k === undefined || k === '') k = 'غير مسجل';
+    m[k] = (m[k] || 0) + 1;
+  });
+  return m;
+}
+function pairs(m, limit){
+  var out = Object.keys(m).map(function(k){ return [k, m[k]]; })
+    .sort(function(a, b){ return b[1] - a[1] || String(a[0]).localeCompare(String(b[0])); });
+  return limit ? out.slice(0, limit) : out;
+}
+function recsPerPatient(){
+  var m = {};
+  STATS.records.forEach(function(r){ if (r.patient_id) m[r.patient_id] = (m[r.patient_id] || 0) + 1; });
+  return m;
+}
+function statsData(){
+  var P = STATS.patients, R = STATS.records;
+  var d = {};
+  d.total = P.length;
+  d.byYear = tally(P, function(p){ var m = pMonth(p); return m ? String(m.y) : 'غير مسجل'; });
+  d.byMonth = tally(P, function(p){ var m = pMonth(p); return m ? m.key : 'غير مسجل'; });
+  d.ages = tally(P, function(p){ return ageBand(p.age); });
+  d.tumor = tally(P, function(p){ return p.tumor; });
+  d.type = tally(P, function(p){ return p.type; });
+  d.nat = tally(P, function(p){ return p.nationality_id; });
+  d.gov = tally(P, function(p){ return p.governorate; });
+  d.disease = tally(P, function(p){ return p.disease_id; });
+  d.status = tally(P, function(p){ return p.status_id; });
+  d.recsByKind = tally(R, function(r){ return r.kind || 'غير معروف'; });
+  d.recsByMonth = tally(R, function(r){ var s = String(r.date || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(s) ? s : 'بلا تاريخ'; });
+  var per = recsPerPatient();
+  d.freq = tally(P, function(p){ var n = per[p.patient_id] || 0; return n === 0 ? 'بدون سجلات' : n === 1 ? 'سجل واحد' : n === 2 ? 'سجلان' : '٣ سجلات أو أكثر'; });
+  d.freqAvg = P.length ? (R.length / P.length) : 0;
+  d.topPatients = P.map(function(p){ return [p.name, per[p.patient_id] || 0, p.patient_id]; })
+    .sort(function(a, b){ return b[1] - a[1]; }).slice(0, 10);
+  // cross tables
+  var topTumors = pairs(d.tumor, 6).map(function(x){ return x[0]; });
+  d.crossTumorAge = topTumors.map(function(t){
+    var row = { label: t, cells: {} };
+    P.forEach(function(p){ if (p.tumor === t) { var b = ageBand(p.age); row.cells[b] = (row.cells[b] || 0) + 1; } });
+    return row;
+  });
+  var years = Object.keys(d.byYear).filter(function(y){ return /^\d{4}$/.test(y); }).sort().slice(-6);
+  d.crossTumorYear = topTumors.map(function(t){
+    var row = { label: t, cells: {} };
+    P.forEach(function(p){ var m = pMonth(p); if (p.tumor === t && m) { var y = String(m.y); row.cells[y] = (row.cells[y] || 0) + 1; } });
+    return row;
+  });
+  d.years = years;
+  var topNat = pairs(d.nat, 6).map(function(x){ return x[0]; });
+  d.crossNatTumor = topNat.map(function(n){
+    var row = { label: n, cells: {} };
+    P.forEach(function(p){ if (p.nationality_id === n) { var t = p.tumor || 'غير مسجل'; row.cells[t] = (row.cells[t] || 0) + 1; } });
+    return row;
+  });
+  d.crossFreqTumor = topTumors.map(function(t){
+    var row = { label: t, cells: {} };
+    P.forEach(function(p){ if (p.tumor === t) { var n = per[p.patient_id] || 0; var b = n === 0 ? 'بدون سجلات' : n === 1 ? 'سجل واحد' : n === 2 ? 'سجلان' : '٣ سجلات أو أكثر'; row.cells[b] = (row.cells[b] || 0) + 1; } });
+    return row;
+  });
+  return d;
+}
+function fmtPct(n, total){ return total ? ' (' + Math.round(n * 1000 / total) / 10 + '%)' : ''; }
+
+/* codes such as -Tum00000 or -01 must not be reordered by the RTL text engine */
+function codeSafe(txt){
+  var t = String(txt == null ? '' : txt);
+  if (/^[-A-Za-z0-9]/.test(t) && /[-A-Za-z0-9]/.test(t)) {
+    return '<span style="direction:ltr;unicode-bidi:isolate;display:inline-block">' + esc(t) + '</span>';
+  }
+  return esc(t);
+}
+/* vertical columns in plain HTML (never SVG: SVG mangles Arabic in some
+   browsers). Labels wrap to two lines and the row scrolls sideways on a phone
+   instead of squashing, so long Arabic names and month labels stay readable. */
+function colLabel(v){
+  var t = String(v == null ? '' : v);
+  var m = /^(\d{4})-(\d{2})$/.exec(t);
+  if (m) return esc(m[2] + '/' + m[1].slice(2));      // 2025-08 -> 08/25
+  return codeSafe(t);
+}
+function svgBars(list, colour){
+  if (!list.length) return '<p class="muted">مفيش بيانات</p>';
+  var max = Math.max.apply(null, list.map(function(x){ return x[1]; }).concat([1]));
+  var c = colour || '#1f6feb';
+  var h = '<div class="colchart">';
+  list.forEach(function(p, i){
+    var pct = Math.max(2, Math.round(p[1] * 100 / max));
+    h += '<div class="col" title="' + esc(String(p[0])) + ' — ' + p[1] + '">' +
+      '<div class="colval">' + p[1] + '</div>' +
+      '<div class="coltrack"><span class="colbar" style="height:' + pct + '%;background:' + c + ';opacity:' + (0.55 + 0.45 * (1 - i / Math.max(1, list.length))).toFixed(2) + '"></span></div>' +
+      '<div class="collabel">' + colLabel(p[0]) + '</div>' +
+      '</div>';
+  });
+  return h + '</div>';
+}
+function svgTable(rows, cols){
+  var h = '<div class="stattable"><table>';
+  h += '<tr><th>' + codeSafe(cols[0]) + '</th>' + cols.slice(1).map(function(c){ return '<th>' + codeSafe(c) + '</th>'; }).join('') + '</tr>';
+  rows.forEach(function(r){
+    h += '<tr><td>' + codeSafe(r.label) + '</td>' + r.values.map(function(v){ return '<td>' + (v || 0) + '</td>'; }).join('') + '</tr>';
+  });
+  return h + '</table></div>';
+}
+var LOGO_B64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAaQAAAB1CAYAAAABWZULAABB3UlEQVR42u19eXxcZb3+87znTJI2aWbOJGkoBNlXUUGgKHIpsqiIXlwoCvrD5bpv4K4o1AoXr7t4lU3FBaVgEVBZLiBgQRRayr5KUdAW6JI5Z7LQZmbO+/39Me+ZnExnkpnJpE3a9/l8+mmbzHKW93yf7/N9vwthYTEzQQAOgAIAdHZ27qGU+iCAd5GcTXK3TCYzYF4n9nJZWEx/uPYSWMxAOABCAIVkMrkryU+QfB/JNACIyEOZTGbEkpGFhSUkC4upVEUKQNjb29uey+U+D+AzJOeICESkAGCI5DsBjJjXWkKysJhBD7iFxUxSRUilUm8i+S2S+4kIUAzbCUlXRE7wff/G+OstLCysQrKwaOY6LXR1dc0Jw/DbSqkPA4gUkQMAJBNa6zOCILgxer29bBYWViFZWDRzfSoAoed5rwbwM6OKtPm9AlAg6WqtfxoEwQcBJADk7aWzsLCEZGHRLET7P+J53kcA/JBkwqiiSNmHJB0Rudf3/cMBaPPH7htZWMzQh97CYjquSw1ApVKpC0leCCBhlFFERhoARcTXWi80qkgsGVlYzFzYPSSL6QYHxRBdkuSVAF4f2yuKHCgBoE0Sw//LZrPPwCYxWFhYQrKwmAIy2hnAHwAcKCJ5FPeF4ggNGS32ff962CQGC4ttAnYPyWI6OUeFOXPm7O267i0kX1K2XxQnI0dErvd9/03m9yFsqM7CwiokC4tmkpHjOH8iuXMVMtIkldb632EYvsc4VDaJwcJiG4FNarDY2nDiZKSU2llEwgpkJABEipWw7x4cHOzHaPKDhYWFJSQLi0mTUViBjJwKr41CdV8NguAOjIbqLCwsthHYPSSLrUpGpkv37TWS0e2+7x8Nu29kYWEVkoVFE9dd2NHR0aOU+oMho0IVMorqjfoB2H0jCwtLSBYWzVXlu+yyS5vrun9USu1fJYGhREgmkeFDvu//G3bfyMLCEpKFRZPIyAGgs9nsZUqpwyYgo6hP3SXZbPZq2H0jCwtLSBYWTYIDoJBKpb6jlDrJFL1WI6PQkNETHR0dZ8B2YrCw2C48VguLLQEXxQmv73Mc59IJlJHANEoNw/DwgYGBe2FDdRYW24WRsLDYIsrI87zDAfxknGy6MepIRL5iyMi2BrKwsArJwmLSUACko6Oj23XdlSajTqN6uDgk6Wit/xwEwdExZWSz6iwsrEKasSTLCqQ7nQhYKvxbxnnNTL0XCkAhkUj82rQEGk8dCQCIyLDW+oMYHSdhycjCYjsQSDOJkBj7U04uUsF4bQtGjBXOG+MQ2XQ79yhU93WSr5tg3yhSR67W+ssDAwOrYEN1FhbbA6JoiZ5OioGxg4sfVzQFtFa09PT0tBQKBU9r7TiOM9d8ZieAZNEBlwSAnSq8d6dmq0YRWUtyozmnIZIbADAMw37HcYYBsFAobFBK5V3XzSUSiazWmmvXrn1xksSiqhDZliIxB0CYTqePBXBLrPCV45CRo7W+KwiCI8xrbajOwmLbRil7tqOjo3trEFIlr39C0unq6ppTKBS6HMeZq7WeS3InEekmOQ/APAApAGnz9yxDPg7MLB1y+m2XiQhIwoSxQpMGPWCui09yRETWkcyJyAskNwFYIyLDSqkXRORFkv0ABkRkSCnl9/f3jwDINXhfVAXliQaUpwKAzs7OlOM4DwHY0byv2r5RlFVXAHCI7/uPwKZ5W1hs60SkAUgymdxNKfVdAAdOdciunHwE1XuQud3d3T1a611EZBcR2QPAbgBeAmAnrXWPUiolIi1KFe1aJZIpNoPeXBGYLtHTIaQVDznSHK8DwCHZAqDdnNsO8XOMn2v5z8xnjGits57nDQPIAggMUT0PIEtyg4isBRCQXE8yIJlVSg2sX79+KHZvGiGu+DWNfp9TSl1iHIeJsuo0SQfAOZlM5hHYUJ2FxbaKyHaEAOB53odJ/q+xEW9ttmxgzCBVM3AJz/N2UErtHYbhviRfCmA/ADuLSK9SqqOamihTU5XCOaxi+KeaXGr9N8ZRCNV+Vo1EK4Y4a1WCIgKjsAZEJGOIah2A50XkeZLPa637lVIvhGG4DoA/MDCQrVW1JJPJ9zqO8/Ma9o00SSUiT3R1dR24atWqAmyozsJiWyeiI0Tkf1zXfU0YhndqrU/LZrPPNMNYxz3mcq+WyWRyN5IHkHwlgIMAvBTAjiRnVSGcgglfiTGw0ec78ZDPdAzBTaDS9Djkwwn+rofQaiGymknMnEsBxVBiRkT6jdpaQ3K9iKwnudb8fgDFvbrDAHwZo3tGnICQAOD4TCZzK4oh1gIaDxdaWFhMD0S2puRgep53AMmzSJ4sRXze9/3vmtc7nMQXOdh878f1PG8/AK8G8B8ichDJPUm2lhk4AZAXEW0IxzUhq4kMY05ENpH0ARREZJ0xaOtFZJP53NUkQ/OeYZLrMRourPXcxPzdVxZqahWReTFDPkdEUiQFwBxjjAVASkQSJgTXWq9yqYHIWKZIG1GC5SQmVb6nRF71OAEVSLnaMRDAJgD7+L7/rxq9rGoZlpa0LCymhxpScYHied6rSZ4O4B0kobW+qlAonDk4OPhU7JmuO8suMs6lsE13d/c8rfXhInI8gCMA7FO2t6EB5M0XJkZFz2bGyzcb+GtF5DkA/zbksoHkBq31CyIyEIbh8NDQUBQ6mm6b3q4JV81pa2tL5HK5NgBJrbWrlOo1JLVj9DeA2SIyF8UEjCTJHhGZbf49eyKSrmD4KyWHcJLEhRrVSnyfUDB+Rl0lUvoHgLsAPCsiL4jIGqXUWq31WqVUv+/7g6gt27KZyRkWFhb1kVApR6C3t7c9l8udAOBDJI8hiTAM71JKLc5kMrfEbGYBdRqnMSm47e3tvS0tLW8WkbeRPJxksiy8owEkypnHqJjVIrKK5N9F5GmSq0g+UygUXhgYGPDrNBQT1elMeXQudrzN6LOm+vr6WoMg6CCZUkrNUUrNBeCVZRR2mf/3oJhV2AGgrQaFOdXENTl9X9lRKaCYoJEBsBbAegBrAKwG8G8ReU4ptX5kZGRDd3f3wLPPPrupjgeomtqCJS4Li5pJaIw98TzvAADvAPAupdRuAKC1vhPAN33fvz723s3sJmv4wtKbPM87AsD7Afwnya6Y0cgbAhq1eFoPk3wKwMMk7wvD8GGl1FO+7z+H8TOoajUU09FYcJz/j2foo/Orl9ScZDI5Ryk1B0CK5A5a6x1I7iAivSZTb56I7ADAi5RXncRV3ilhqpyAcpKsOVxoEjQGUMwmXAcgUlhrjNpaq5R6PgzDDXWqrfHWo1VcFtsb4s/kmGxpz/N2BnA8gJMBHKOUip7L6wFcGCMixpTUhAYUld6UTqdfJyKfB3CsqZvZjIS01oMkHwDwFxH5q1LqgUwms3oCZo0/1PbBrk5glVKs68pE6+np6dBad2qtuwxxzSPZG/v3jiLSg2ItVwfJjhqIK7pvUznGZDzjH8/qxHjEVUVtrQOwVkTWAFhD8gWt9QYA/Y7jZDKZzECDHmOtx29hMd3tUdWs6Tlz5uzluu5rAbxJRI52HKfdcMEGAEu01r/MZrMrayGi8QhJxRTR4QAWkzzWPNQFAG5sj+gZALeRvAHA3ZlMZk2VcB9Rub2PRXMIbDzyqqvTRU9PTweAjkKh0GPIai7JnQDsJCI7mL2vHU3IsDPmoNRLMoLmhQdlHONft9pCsbA4azIK16EYJlwrIs8rpZ7TWm8gub5QKGwAkOnt7R1atWrVSIMPuiUvixlBQH19fbOGh4cPEpGjSR4D4NVKqVZDQjBc8JtcLvfHoaGh9WURhrAegxYnj7Cnp6ejUCicC+BTJGk6CCSM8dlA8loRuaqlpeUva9euHS77PGcSISiLqV9sQPWQaK33KzF79uyu1tbWPQB8huRbTZp+LUpJA1AViKxSyC5+rM0ID0oVVY6yh6dW4tIoFiEPGuUVqa4NJgN0jVLqeZJ+Pp/PkMxks9khE12oV3lVU8p2z8tisuRTzXFNeJ63L4plHAsAHA5g96gxgQnJrST5BxG52nRYiXNJ3RwQX+AuitM8X07yMpIvLyOiBwFclMvlrh4eHl5X9sWALWbcFlXXhMTled4HSV5SQwEsAIhxcDSKWXVJEZlNsn2CUNt4ao8TKMSpIK5GarlCjHbQyBrH7rmojktE1jqO81w+n8+i2DaqUfJCzMioGtUkLJlt88QzYau2dDrdSXKfMAznk5wvIoeS3JukE9uaCQHcB+BGpdR1/f3992LzLi0NcwHjZJRMJo9WSl1r6mtCko6IPCQi3w2CYEns4bAktH1DAaDneR0i8jDJPky8l6RJKq31owBODYLgMc/z2h3HmR2GYdokY+wEYGcAfSY0OA9Aj4h0kZzThGSMSgTWLOJCLaqrAfIaNIprPUmf5AtRCyit9TqS/SaBKJNKpTbWkWVYrxqbiMwsoU0v0qlKPEAxNJ/P53cnuZ8hnleIyD4kdyY5pi2ZiKwHsJzkrSLyJ9/3Hy77OBf1N8GueiIOgDCZTB6llLoBQKtp5bIRwNd93/8eRpt1uqjei85i+0Gkpi9VSr2vhl51karKkTwkk8k8htqLlVt6e3tT+Xy+KwzDXpI7KaW6TeZgH4r7Wb0YreWaU0ftVrVQZSXS2uLkVUshcryThogMAxg2HeVHUGwDNUJyDYAhrfV6kr6IDALIuK67cdOmTb7rurlsNjuAJpUujKPOqpHXRCpte7M3tSY31UICLZ7n7aC13l0ptR+A/QG8VET2JLmj6SFZTkAbATxK8g6t9bJ8Pn93WVQsTkJNzQmg8XR3BvCAeaCViDyutX53Npu9L6aIrBqyQMyBebvjOFfVGKqLRkucEQTB+SgWSOdrCA/WvOb6+vpm5XK5zkKhkA7DsFcpFaW/d6OYkNEbq9tKGwJzmqi6tjR5VUyMqLMjiIjIIMkCgH4RyZFcZ7qhrAMwBGADySyKhevrlVIbzeiUEcdx/E2bNuU7Ozs3rl69etMU2wdVxWFo5LpOBeGxzp9XOoaGkr7mzZs3e9OmTd1mve8KYFdDOHsBeIlZ++OFxbMAnhSR+0jeEYbhCjOPrPz6q2YpoXEvYiqVulEp9QazSB/K5/PHmiyJBBqLYVtsu6E6SafTO4nIAyjWNk1kHKLQ70rf9+ejrJq7jgedaEIWIYq1W50i0gXAcxwnbdLedyI5z4QH58ZUV6dRXaxRdU2kvCoZ1KkgsGqGdlJEFj/XiMxMi65ho8r6zcuiekPfqLdQKbXaHNNgGIa+4zgsFApBIpEYEhECGCgUChtFhOl0evjZZ58d2Y4VUktnZ2e7KZBv11rPVUpFBfG9IrITiqHt3qhcg+SsGqIDBRSLyh8luUJEVpB8qEqJjosGSkwmdeKxAWoaQEYp9Yr+/v7nYEcAWFQP1d2glDq+hlBdREhKRF7j+/7fMHVzjiYirrofrL6+vllBEHS0tbV5YRjONWS1I4rFxjuZ4vCkIa9Oku0o9jNUdbZ8Gi/LcapIrFqorG4yq5fQql0HEdloZn7RhBU3moSqglFsYn7Xbwgwet+G+P8BDJDMxM6DprP9hs0WZxgWHMdZN1mDKyIRIYgh1wgein0uS68za0REpN2odojIXJJt5rVzALSZ17WjrOlApWtYZRTPRgDPicjfYRoUAHikvb39H6tXr95Y4d46DTp5zXuIU6nUFUqpdwCA1voTQRD82Coji2pk5HneR0heWGeo7udBELwf02Po3kTJDQ2VLMybN2/24ODgbJJeIpHwUOxhuIMxOJ6IzDOdMzpiHm2bITJVo9FDBXU4XoinllDiZIhNaiA2jENs44bftlRH/wbq6Kb0WCs4K+MmxIhI1Gj6WZJPAngUwCNa679ns9k1RrmiSghuWpXo0PO8f5Lc1czE2d33/YHtVCZbjBPmQnEc+X4ishJACyoP6Ss3lgAQ5HK5/YaHhzeU/XymhE6aTl5AMctp48aNbSQ913W7SXZorXsBpJVSKa31jsZD7jahww5DYgnzf7deI1jF8Oqyc6nlelQiMtbx3vGUWrWfTTY9fbzQ8mQ7jZSr7zF7f1J24U34N1IkzkSkFrXGisa9oNh4+llDQE87jvM0yefMoE2MQz61ODFb1+sVkSju+Kjv+1nUN6rBYttH9PC4IvILkrNMqG4iA6RJulrrs0yGzkwcSV5PsWktaeUlAjPGYwjABgBP1UpiuVzONaQ1y7SBajdhoKhXYbeIdMQITJmMRAWgy+znzTLqzKlVnTVJZegJ/j/V97LaQYY1EOd4qq4U7qpEKuMQTYhiTdogimn+66LJzmbiwRrHcVaLyNqWlpYN69aty0wQuYqH3aTMYZoRjmB8n4iwsKisjgqe533DFMvVGqpzReS+IAguxmiW5raMejsl1EpgJa825gEHjRxgV1fXHBGhUqojn8/PSiQSiTAM5xovvofkLKVUi1FnYpSYh2JBc4fJWBSSrebfJTsSNVuOrZlk+TqqQH5qRt7o0Vqx6N5ko3tl+rhFdWRD5l4NkHwexeSOF8w8tyAMw3Va6yCVSg1X2NMZb93EoxPl2Xkzet+fyWTyz47jHCkiQRiGe5oREI3K4m3Z2hCLFhGLFwu3n2sTheqixJeaujEYdUQAr85kMstnqDqarmp1vL+rEeRUOwNMp9OljftCoeAaIourhE6SHTGj3qKU6h3nM9vLSG/qL24xIWFNNOAzdv1oCCYbZQNqrYfMe7RSKmOGdKKBhrzlBL1dD6Ck53kfJXmBWSQf8X3/YmwjGXaycKGD/dcRj80VLl3asEGURVBcPPpQl/9/G4UCIHPmzEm7rvsQil0TaulXFyUyXBwEwUdgszWnM6FNRGqVCG5Lkdy2cK3VBMrXNtEtv2imhcT9SqndtdbPkTzAzIvBTF50zSIRWbjQ4dKloXzo4AQKHfvg0mWPEdDRz7fhhykK1V1H8oQaU7yj69tfKBT2Gxwc9Gf6OrKoi+jq/dlM2iYYL6nC9gNs5kJKpVL/qZT6PQBorZcGQXAyZmiboGJoDeRiaHnn/KPR5hyNTeFtvGL5bbJokaon5CYLFrhctqwgJx/8SrS6lwJ8OSD3YiR8P3977yPR77fBdeECKKTT6UUAvlZjqK6kjkTkg77v/xQ2VGdhYdGAJxx6nnceyS8DgIj8wPf9T6PKmNkpwmYz2Rsio4ULFZcuDeXU+d+A63wJDgEtQK6wmEtWfE0WLnSwdKmeiJRKZPSO+f+BFnUdFDoxEmq0ugqhziAnJ/C3y+/eBknJARB2dnYe57ruzYaMnBq82ShUd1cQBP+BSXb9tbCw2D4JqTTJz/O8H5A83ZDSBb7vf9IYlan2dCf9+WPJ6LCL0Op+GCP5EAINikJrwkEu/y3+ZsUXZcECF8uWhdVIaVQZzX8VWngzgDkIdQjSgUgBruNCJEAufB1/e++KbYiUFACdTqf7ROQ+FGtgatk3Ku0paK0PyWazD1h1ZGFh0YgBioyJ4/v+GVrrswFAKfWxVCp13dy5c3uNYXGm4PvjCu1lnuctTqfT+8eOrRFldAFanQ9jJJ8H4IBIAFQYKeTRkviCnHLoeVy2rIAFCxyp4PWXyOidhxyEFt4Acg60ISMAIF2EYQgyhRb3Rjl5/iu4bFlBFixwZ/haiJyThNb6t6bDgK7xPmjTNfgCS0YWFhaTIaS4h+sEQXCOiLxRa/2E4zjH5/P5+9Pp9GHGwDSzbiAygGE6nT4dwD2O45yttd6jHkISgFiwoJh4cMqh30er+1GMFPIotj+Kf1cCI/kC2hJfllMPXVyJlEbJ6NCXwnH+D6SHMAwBlpExnSIpoQstuEkWzt9/GyAlB0CYSqUuUEq9Ohaqq4WMlNZ6DYCzMBqqs7CwsGiIkCJSCo1SupHkYVrrc0jOBnC353knm9c4Tfxe8TzvRwB+QHJWGIa3B0Fwg/l9bSGwBQscLltWkFMOPQ9tiTMqkFGcSFyM5AtoSZwtp85fFJESYLLpli0ryDsO3RuuugmKcyuTURkpKdWLFt4spxy2F5ctK8jChc4MXAfRgMbPKqU+YCYF10qugmI3lM/ZTh8WFhaTVSlVvWUAmDNnTlcikThRRJ73ff/GJnjApSm1nuctJXmiiORQrAA/KJPJPF7rd5QUzSmHnoW2xNcxki8ArKFwU0K0JFzkCl/j5csXy8L9W7j0sZy87ZDdMdu5DYq7oDAeGY35uBCu40DjGeTltbzynmdk0SLFxYtnikqIOni/SSn1xzqSGIDRrLrbfd8/GjZUZ2FhMQWEFP1ONdnAlJoKep73O5Jv1lpvUkq1hWF4bjabPQs1FlLGwmufRVviO8jlC4ZAajGko6SUD7/B39xzprx7/m4A/wSldkehUCMZRZ8mIVpcB6F+ElBH8td/WzdDimejYXsHKqXuBDC7gnIeTxlFPbJe6fv+I7DhOgsLiykipPhrHDSnQV80wuAyku8245VbROSZtra2A55//vlo6uT4KdlRseoph7wPLYlLUQgLkJq9+rEGNeE4yIe/AWQ+Eu5eyNdJRqOkVECr6yIX/g1d6dcifVh+mrcZUgB0e3v73JaWlntMx/dakxgAoGCap34vCILPwnZksJg6R9bCElLTEYWGzlZKLTb7FIqkE4bhB7LZ7M9qMWolMnrHIYejxbkDIkAIBaLRCWEaLa5CqIFQa0ym+7Egj1mJBDbmvsElK86cxt0cFAD09fW1Dg8P30ny4Bo7MUTQJKm1fk4ptX8mkxnCNG5pb7FF7YldAxaTM0xbAA6AQmdn5+sMGRUiMhKRVdls9tc1e1X7Ly0ueIf/A6UUtKBhMgIAUiFfKCCUyZFRdJ75QgHku2URimno0689SnQ8emho6HeGjGrNqIurS5L8vGkmaQ2RRVRC4nqe9/pddtmlzV4Si+lISEQxmy6plPqZGVYVLV5orS9BcaKhqs2oLTImkcMgCWmCIRQWFdbkPytEwnUB3sjFpt/d9DLUpfCr53m/NGPIa20LVDrHWCLDEkyfRIZ4kbcT+zPRIEGL5tgR3dHR0ZNOp5cppf5vcHDwiJgzamExbQhJFXlHf10p1WeMVzTwbaPjOEsij70O95yA82kUChm4ykVx76MhKgIgcJWCIuGQDX+WSAGtTgKbCncj3/ZZARSWLp1OG/zxhqnfJ3lanend0fWCed/p8Z9tpfNR5vgdjB1GFsb+RO2LHGscp04ZmWzcmwEcLiJaROaWKXILi61OSFErmv2VUh+P7VNoM0VxZSaTWY06srO4eLHGokXkkr89gTA8EcBGOKp+IhEICI2EQ+TDzyHUbwCQgesoQOrz+EUKaHFd5PX9yPMELl02BGA6JTTEyeg8kmcYUknUqwCNOvqR7/sPY+sM3otIKCKfgiEep7u7e57neS9Lp9OHmT/zk8nkruY8w5gztC0YyYiQ1VZUgaVpwq7r/o7kgSKyCcVwfN6aV4vpRkgsOtTyFdNaJhp2FYXrbsXYuSG1fejixVoWLHC5ZOVfUNBvBViAqoOUBAIFDddxkMt/nFes+C6XrLgJhdxrIbIaruNAaiSlYsq3i1A/Bqo3cOndGVm0SE1jMvqyCdPVS0baNE9do5T6GrZsind8NHNEQomurq5DPc/7rOd5V3ue91ihUPg7gIcA3C0id4vIPUqpJzzPe9zzvF+YQYORkpqJ00oZU3rxtPt4E1sXW3ZvOPQ87yckFxgnp8U82y9sZQVtMUMX+JSqo2QyuZtS6vFooZrvjDpDvzkIguvQ4D7EaGHswW+B614FLYQGwHEeyDFkFH6ES5ZfLAsWuNhniLxkZV4WvmpPtMjNcNRuyBdGe9hV/rAQrusgDFchp47i0rvXTLPMumpk1EiLo0gdvcv3/cuxZfaOSscf/SCdTr8KwEkicgKAfY3SNr6BoIIRZNlr/kDyY5lMZg1mTt1UpVRqp6urqzcMwwQAJBKJkfXr179QThZTTUbpdPrTAL4XU9zajCp/dSaTuRu2WNpimhBSlOa9SCkVn6kTqSSIyCuCIHhoMoZhtED24JOQSFwJrTEOKRXDdK7jIF/4KC9fcZEsWuBycbFTd+mzFs7fDa2mSLYqKUUdGuTfeDE8ilff+49pTEb/TfLMyZKR1vrPQRC8dgsYmTFElEwmPaXUyQD+C8ChEcGYBJl4GK5SOC6+t8QoszORSByxbt269THVNe2JKJ1Od4rIGwG8AcCrRKSPZMJcixGSTwG4MQzDnw8MDDyN0UShZqsUhWJizMsArMTYsKEmqUge29/ff6slJIvpErKLmrGeXOW7Rkj6k35ily0ryMEHJ3jFyqsQ6ndCkVDYPHwnMTLK5T/Oy1dcJAtGyaj0WQsXOly6/J/QuaMR6lVocYsjJ8rJyHEcaFmPEXnDNCUj1SQyKiUykPzUFIdhGAtHFebOndvred7XlFKPkLyI5KGGhwqmiJcYTWqoto8yJvlBRHIk98zlcj+MSGqaPpvRdQjN3tg5IvIoySUk30NyH5LtJvLQQnIOyVeS/IrjOA+kUqmvxs6PU3SvfhgRYuw7BADCMNxhCzi9FpaQav5c8TxvP5L7xFK94xgOw3C4GQaOK1fm5eCDE7x8+VKE8g4oaqhYxpxAx8J0n+SSey+Qgw9OVJphxKVLQ1m40OHl9z+LXOEYhOFTaHFdCPIlMlLKgUgWGsdz6fLHZMECdxqRUXSdw1QqdeEkySgeqpvqRIaSAY6IKJ/PP0RyEYAdRSQsI6FG126LiIQkT06lUi/H5EarEFOTVBBNa27zPO9LYRg+SPKrAPrMdYgIWeJ/THZbAUCH4zjnpFKpizE6QoRNvE86mUweRfKoCgXV0bO8hzWvFtOJkADgCJPMUMlYp1pbW71meVFcuTIvCxa4vHz5UhTkJCiVh6MURHJQVEUyKnyMS5b/SBYscLlyZdUsoBIpLV35L+T1MSjoR9DmJiBSJDViCHl5My+/Z+U0G84XkYVr6ow+Mkky0gAcrfW/SS7G1Oy5xCcFt3me97kYEc01xy8xFdQMiAn7vbmB9Veeah5PKojIkpO4FkRxfPyxnufdTfIbAHrKroMbe238TykDUWudcxznQ6lUahGaPzoGSqn3VwkHEgBIHjLFatrCElKdT73IIVW8SjEzdNLNlPXRTCIuWX4t8vImABnMammBwjDyhXdxyYoLayWQEildee+/MayPQq7wO7hOCC1PYESO45XL75xmZOSiOHo8nUqlrm+wzqiS4aaIfGaKRku4kUFPpVInplKpFSS/XUZELpof9omM5oF1GE0VI/wo1bw1nU73JZPJ3c0gSzG/kwaOOfps5XneuQBuIfmKBq9DNGixQHJRd3f3wWjOkM1oflmniLxORFjhM5WIQETm9/b2tmN0j8/CorYHc4qITqdSqb8opV5TQdYXSLphGL4vm83+EmWZVJMmwqjf3cL5u2GOczyGN93OK+9/vJF9nnjXbnnvYXthmKu59O6N02zPyEWxNdOejuNcFTNkkyGjKJHhxiAI3ojmbk6XNts7Ozv3cBznmyTfbpyYesZfNApNUonICt/3509AtOWJBX0i8mYArwNwEIC5ABIi8iLJJwBc5fv++QBydSjKaB7VrkqpX5I8Ukb3QNVk76GI3OH7/oImKNyoO/xRjuPcPk4z3ijT7nWZTOZPzX6+LSwhNYIWz/OeNF2kyz3GAkkXwE8zmcwHMQWdosvHP0yGQAQgFoElYpo+oyVK2WjJZPK1SqkrSM4tI6NGvPVSx4PYjCo2KVxXutepVOqTJM8hmWySAa6XkB70ff/AcQipRMLJZPIgpdTHAZxEMmnIc+zNIEESYRj+rVAonDg0NLS+BlXpRiE6Efk1yd4mOBObkRLJY/r7+2+bpGMRdev/IslvGEfTHceZWRIEwamwmXYWW5GQCECMrF8FoKeCUYzGXq/u6OjYe/Xq1ZvqCJ3URUrAAgUs080gEFkEhcXTpgNDSWV4nvchAD8m6Zap0UbDNNFoiW8GQfClJhmUaJ9Dd3V17au1/iHJ44xRr/U445v48etQ7zqO1t9fgyB4TQXlUDpWo4jOBPBBc31hCLVSmrkYY5wQkZVtbW1HjjNSpaS8PM/7IIALjZppRmitkkpa5vv+UZNUSVHt0ZUATh6HOKNzfRHAfr7vr26iQ2OxDWPKvFGS49U/KBEJlVJ9g4ODb0DzRqOPPYbF0Fy8rNAsNcPF0NOEjKK9lxbP835E8mIUU5p1nIyMIXpBRDbWaawdEflHIpE4F81JZCglAHie9yGt9XJDRoUa7n18z4amxsWJ/hhDVy9ZRvdwTQXHrHSs6XT6/SJyH8mPoth7Mb6fE081jycVJEQkp5Q6eOPGjWeY43eqkVEqlTqb5CUAWHb/4ucenX8jay9aF0d2d3e/cpLPWgiAWuv9J7AfUT1SO4AvYOZ2xrDYVgipDuL6Yuzhs6gxRNfd3b13Op2+nWTUIzCumiIy+rlS6sQJnINKxpoi8un169cPYfKJDC6AsKOjo9uMrL8YwJxYuIdVjiFqjKpIuuZ8XtRaPy4it2utbxSR5QA2GmKqZ/1E5/OPMkJyMVr3cw2An2E0ww2oPbHA1Vprkmek0+nOmKKKf1foed4FsXEs8RZaGqMFpm50/pO4F0KSYRiePol7SQCYO3fuXAC7GaU43rVQhgg/mE6n9zPXwDa3tdg6hGQycDiB5xYqpQ5LpVL/aR5C196SCVVGmEql3q21Xg7g1WVJAPFuBF/3ff/9WutPk5xdo8GOYv9LgyD4A0brYSZFnslk8uhEIrGc5EmGiKp56VGWGo0CUgD+ISI/1lqfqJTaJwiCl/q+f3QQBG/0ff+wMAxfJiLXmtfqOo4NJB8oP9Z0On1soVC4h+RbYsfqNvBcCckeFJMfgLFp604qlfopyY/Gwl6M3QNl9rjuE5HzReQcEflj7FjrJRUlRZzU1dW1I0Zrk+q2Ffl8fk+lVDsmLiqOrnGriFwS+5nNuJveDm+UTerG/kRrV43zHlX2HhcNJCdNBSEJAGQymY0ABky9R9UMJhERkt/t6+ubhcY24LeHReKimN3keZ53qVLqMhFJlm0qh8Yoj2it3+P7/iLP816vlHpnjfsSkTLKOo5zBiYX8y+Rp+d5n1FK3UJyt3Ey6OJE5AIYEZGrROSE9vb2A3zf/0QQBH8wneEl9gCogYGBp33fXygiT9ZBSo4pjn0wdp6h53mfFZFblFI7NyHbT1CsBzquTL0qz/OWKqX+qywtX2Lh0vtE5ATf9w/2ff8M3/fP9n3/P0m+HsAg6m8HRABaKTVba/2RBkNoBIAwDA+oI6KhzHU+IpVKnWnusXU6pxf5uDGHKD6+pYCx4WJd5Z7Ha/EKFd4Xr8+bMMLgTuHJ5kVkLck9xnl4lDGkew4PD38LwCdRbNBoW9eP3p8CiplNb0CxVctehmBUjGQKZsP9BQAnBUFwV19f36yhoaHvm3BdLUY1MoZf6u/vfw6NZz5GmVhJEbmI5DuNd15JAUeL2THHn9Fa/0wp9XOT2Qff9xE7z3hfuggtAHIiciHJH9Tg/UfX49l0Ov2PTCYTJYZcYBSLNuGoyT4b0f7SQeb484aMrjLqKz7+IwpNUmv97SAIvopi2ni8zoeZTObmVCr1LqXUHxpIflAm2/XjnZ2dPxgYGAjQwP6g67qHNKDOQpLnptPp5SYNvOlZtRY12WTGHKOw/Fnq7OxMm5l1uwB4Ccl5IjKPZJeIzDLP6NyyNZ4FMGTs+HMi0k/yBZLPhGH4jIg8MzAwkCm736qaUzNVhBTVHTwO4PAJvDlHRAokP5FKpVYEQfArS0qjBZgdHR09LS0t5wH4gAmFlnuZERndr7V+ezab/ScADA0NfUEptV+Nhivac/qL7/sXofGsuoiMDjA91w6IKY1ykggNETmGiH6ilPqRyciKk5Ce4FhCo+weqVH1R8R7/6pVq0Y8z0sCuIzkm5tcA0URAcm9AbCnp6c9n89fHUvmSJRd+0FTl/e72PmHZQ9yIgiCP6ZSqSvqUL5xgxSSTCulvgjgixhNjqkFoVl/rzBRD1XH9yrz3qXJZPKYbDZ7nyWlrUtAu+yyS1s2m91bKXWo1vpVJF8OYHcAaRNpgAm5It4tf4xnZ8oeqv3edV1oreF53tMistxESm4yDm91GT5Vnr3neR8g+ZMa6ipKsk9Ejg2C4I7tlJQirzqqfXk/ycVKqb4KdTrxEM/VSqn39vf3DwJwksnky5RSy1Fbn7XStSd5YCaTeawBQipljaXT6bdrrS9VSnVWue/aLGJlVMJPSH7DhOMQM5K1GkoHxX21BUqpP49TrDmGwLXWPzOK8zKSL69yrNG1kTK1Uk/YjiKyhOT+FQqWIzJaF4bhmwYGBlaYdV+o4sQpFIuJd3cc57FYCIR1HI8AKIjIoabTfi33mgBk9uzZ81paWp4m2Uh4vVTqobU+ynQjt6TUfPsRJ6AS+vr6Zm3cuPGlYRgeTvJIAAcbFVT1WTE9E9eTfA7AswCeE5G1Sqk1AAa11utj66r0t1KqVWu9g4h0O46zs4jsDWAvADsbm34PgB/6vn8TyrJHp7RTQzqd3s94rrU8NNEm6RCAN/q+/5ftiJTGEJHnea8BcA7J11ap04lCPIjVCkXhK+153j0kX1mPOgLwtUwms7gBI1Gqh0qlUl9RSp07Tm1RVBANEblOa312Npu9P0ZEjaQ2R0PiTiB5XR2qIQ/ANa2RKr0nUnDxB7ShPc7YuIwxNWJRen0Yhq8fGBhYVeO1jwj4UqXU+xoooo2+9wHTpSKsFj4pczDDZDL5NsdxrqpwvULUVg8WffdzYRi+dWBgYLmNhkxaBZX6H5b9LpFKpfZXSi0QkSMBHAJgl3HUTgHAMwAeA/AAyYdE5AkAq03bsElj3rx5szdt2rSHUurAMAxVMpm88tlnn920JRRSSTJ6nrfSjDauJbMnes2g1vo92Wz2GoxtYrlNE1F3d/feYRh+BcBpJBHbK2KFEN2LIvLhIAh+jdH9pHwqlTo7lko8kaGKvNZHu7u7D161alUBY6eP1kQGKDZz/QnJ91Y55hKBmuSDr2Qymd+VhScbTUeO5m59TCn14wYMdPm6FJhei8ZDvAPAMyT3MFNRGyGlEGPTuiPD/IzW+rXZbPaZOhyBqJP+SwE8gMYKg6Pv/5Xv++9B5QGAlUjwt0qpheWdQAypo0bVFGVyDojIe80zrmogRYuxKmizKEJnZ+eeSqnXkDwOwHwAe8WcoXLnKC8ifyd5D8k7AKzIZDKrUNy7rLYGKiUj1RJ9k1qf8S0xoO8spdTX6zAUceP1Jd/3vxn/vG1kUcU7KUREdAaA95CcbYxeeZFkVF/kisiTYRi+e2Bg4F6MDj0Mk8nkgQ2E6kjyNQ1M93QBFNrb2+e2tLRcYdRcpXscEWgoIt9JJBLnmvqmZhmhKDz8I1OTVQ8hyTjEeTmA/zEjN2CU62dJfqdG52oiAswAOMp8fiOqVKdSqRuUUm+oUFBbC0qhyyAIPhxTOarMcDgAcqbn4KMYO/k5OperReRYkp2oLaW89BoROTsIgnO2wWd8ylVQR0dHTyKROATF0oKjAOxPsiVOQHES0lo/p5S6C8BNJO/q7+//e4XnL17vVqkzyqRFSuyZC7ckIUUjzHc1I8xb6/hOMReSWusbROQT0WY9Zm5frM3GcRsv9+MxIqoW6oqIgyJyTRiGHzCZK27MkLie560g+bIaDWZkkL4VBMEX6zQGLoCCaQF0Ncn9KhBB/JhXADjd9/2/TcE9pFEMy0keOgmyiDz3IZIfNmPaUWakw3EaBtdKgAIgT/Io4wQ0YoSjMOUbSN44iXZD0Rq4S0S+ms1m/1zldQlDfsfGvityNP7b9/2vJpPJgx3HuRVAssZ7UFKi5hn/uFGKE6m17ZqEPM97KcnjtNbHkXwVyXQs7BapJtc4VQDwJICbANxI8q+ZTGagCgFpTM104bpPfKqVQJhKpZaYrKBG490+ya9lMpkLYjdosqGeLbmwxngD6XT6OBH5EIATTd8zoHocPnrw8wC+4vv+t8vDZSgWn57vOM6ntkCoLvq+o5RSS0l2j5P5FwI4z/f9r2O0BiVEcz0umT179g4tLS2rTKuaRkJq0fH+U2u9MJvNrsTmyRWuWcunKaV+0cBaLiWhAHhbJpO5ZpKKQBkDdTfJQxpUSfFnDACWicjNIvKYUiqK7e+GYh+/g2JEE12vO00X8QSAnFkT1wGYFT/GGq99v4h8LQiCH2O0TqqRtlAzlYBYJRTX4nneoaZU4DgAL4sSEcw9i0JsLbFw3EMAriP5+0wmcz/G7tFNKwLa0oQUj3ffX8b8NT8wMJvLpq/Yf2cymWtjNy2eHjxdmp5ulumSTqd30lq/neT/i4aXTUBE2niQjtb6MZIfMApDxRZS5Cm/nuT/1WgkS/FcrfV8k1RQa6aVY8JjpwD4uVG9Ydk9iDLoHgTw0SlSReVh4ROVUtc2qBQig7gcwEm+7/+7ClE4KM6bOsR13eU1tM6p9j0f833/Qkx+Mz9yDN7iOM41k2zKWlKzVRfNKBmVEhOUUof29/c/H1sb+VQq9WZTJ1VP9/Z4AsnfSJ7V399/a+z9nAHOZ1OcVQBob2/vdV33cJKvI3kMyb1i9wEiMmLuVZyE/g7gBhTHn/y17Fq5qGMfZ1smpNKDnEwmf+Q4zscbbK0f9y4hIveT/LGIXFWWAeKicvHklvBsUCXGewzJt4nI62JjC3SZF1jReJm470WO43zBpHTHDaUy35FOJBIPAdgBtVXgR2GarwRBcF6NXnq8M3W0jxIZsjEb9eb8zm9razvz+eeffxFTuy/QiDqsRBK3knybCWdUO14FQJu9lCcxmmzDOr7nXN/3z0LzMssUitmNy5VShzShU3hY4ZzinTHiNVPHmDT1uKORAJD3PO8UkpdXWCP1POPXa62/UxZGrLckYLqG4crPwTWlGkebOrXDSKZiJCSx9RInobUArgPwO9/3bwMwUuFaTTsVtLUJiQDY2dmZUko9QrJWw1nNk0MkWbXWq0leq7X+XTab/Ss2zxCJt2WJ3xhp4BqVb8hVfDA6Ozv3dF13gYi8EcCRJLvL1BDHOff4+f0LwBkmtFNJYUSb+dfE+q7VUwD7HzWG0ErV/J7nfY/kpw2hRtcinmyxWmv9yWw2e+0UqqLNHJ5UKvWoUmqfOvePIpK41vf9k2JKLxzvOjRASHmSCa31JSZ5oJlhy0ghH0HyzibPUaq2dgYBHO/7/l1Vrle0Lo8H8DuSs+okyjFqTUSuB3BBrGYlHoWYzuQUJ6DN6oK6urp2FJHDtdbHkDwKwL5lGXFh7D1xEhoGcIuIXKW1vtHsJc84JbQ1CSn+4LyR5PVNqIiPLrgTu1FPAbhJa32bUmql7/v/qlEuo4JHWInEKqG1q6trN631QQCOQLErRXmmS1gWeqjmHYZxVVQoFM4aGhragMp7ZVGo6lNKqfPrDNUNa60PMkkiE/WrcwCEpn7gMqP0ypu5RllpV7uu+/H169e/gObvFY2nvA90HOe+OkNokUpcEgTBaTFHYcJr0dnZeajruvfU+H15s0d4je/7b8PU7HtGz9b5JD9V1pKoWYjIewOAtxgyGk/5RqR0BIDfmhY0de8fm7UVEdPDAC4Lw/BqU1RbHkremoa4fCtis7Xf1dU1R2v9CpJHi8gCETlEKdUZD8XFrmdk21RMId0lIksB/D4IgmfL7j+2lZDmlmxkGhnRbyqlvtCkB0di8WfGbu5GAE8AeNA00HxMKfVMPp9fn81ms3V6VYmOjo5ka2trN4Adtda7i8i+KG4u7oVisZkqW1i1kFD8wYuI9WEAn8tkMjePozAiQ3yQUuoe1JbiHTfC/8/ULk0USosmme4kIleTnF9mVCIjNULyi5lM5vwtqIri6+nLSqnz6jB40XFf6Pv+xzB2Tw41XI+3A7iqBq8/IqPrfN9/O0YbVMpUGMNddtklMTAw8BeSBzeRlOJ7gvc7jvPODRs2/L3GMKwLoGAU5RUm8aIRR7Q0Byt6tkXkdpLXhmF4uykoxhRERqqF5+NREqm21ru7u+dprQ/QWs8neZiIHKyU2rGCnZCYimKZk/0EgGtE5MogCB4sU+vb4r7aFiWk+Kb4NRUaTDbj4dHlNzW2ADQA33h5GZIZI39Bcq2IbCLZIyKzzc+6AMxBceKtByBZvukby/UPMXZPiDU+aFGyho9izcsPAWwax5MmANXT0zOrUCisILlvPSneInKZ7/un1UFGh4nIb0m+JGbw4y2LHtJav99kpdVq2Ju5niSVSq0w+ye1NFWNQos/9n3/E3Uqlmi/arHjOGdPQIBxMnpbmec7FVAAdG9v79xcLneLaYUUdRJno89SrKvGha7rfsHUj9XjcESvnZVKpX6olPpATAm4DT7fbsxgj4jI/QCWkbzTcZz7NmzY8PwE16neVksTqg9z3fcE8AoReaVpEbWvUmpOma2QmBqPjxGJk9AakjeSvKK/v/9OjG5DMLZet9kCYm6F7yOKdQ3XmqK+qQgxlCc2lGZ5jJNIVP3DRoknvhgqeUx1hSKMl/0LETknJsPHe+AjVXClUurkevaNtNZPtLa2HrJ27dpN4zxg8eSFUwD8rGwPoESiWuuLZs2a9dktkLhQ1QAb7/vxmHEbLySqzXU4KwiCcxsIn0XXPupWUO3aVyKjLTG+WwHQZYXKkfGvxRDrWAg2UiMPoFhqcEP8Oxo5LgBIJpPvVUp925QK1JOFVyn0jHLHU2s9QHIVgAdF5EGl1GNKqWe11i9UqL+pC319fbOGh4e7Se4kIruiuOezv+nTtmuUsFRmM+JOMsvWQZyEfAC3krwiDMNbs9lsULbutmkS2pqEFF+grTFSamaX5Ym8nVolfHkyw2SvV5yIAOBqkt/MZDLLYwtvvH2XSLV8GsD36tw3KojIYUb2VyO8kuGIddeIHqp47UlGRE43Yb8tGaKrRA6fUEr97wTXIl6g+znf97+LxvZyJlJkpTR9EfmF7/sf2oJkVH4PVSqV+iLJz0WFk2Uhos0iF2U9+x4EcLHv+z9FMbtrsntf8ZHtuyilvgXgZPNdEyX61LK+S5mAFSIjIYD+aCyC+XudiLwIYACAP+ZAiwMFdzDHtKOJjMw1P+sm2VbhO8rDd+UJDZVIaBjAn0Tk6kQicbPZe40rS2AbDMlNR0JCLLzT4nnexSTfYzbuGs2+m66IFmmpcprkTVrr80xHc9T4sEcGeAHJ2zB+yvhmoTqt9WlBEFw2jpJxARR6e3vbc7ncJSRPjfWkk5hBvy0Mww+buP3WLEyONvKvI3nCOGql1FVAa/2hbDb788mqOZPRt3+MkMYkpIRh+PVsNrsIY/cZtvQzLUCx9g3A+0XkJBSTbdxxIgBPk7zdlFL8KWZcm+lwlK59KpV6M8lzSL6iCcQ0JZGRKlGS8uSJSuqz4vaB1noIwF0krxGR/9uWkxNmGiGNeXA8z/s8gPOMB74l1NJUo7yFhwbwewDfjhWK1trLLeqc3ici9wKYizrqjUTkf33f/9REZDRnzpy9Xde93GyKR4oj+gwtIotNzzHB1u05RgCSTCZTSqmnAaRROf06OvZBAO80YafJ1P9E/eP+ppR6lYjkzDqN9gFXi8gngiD4Pbb8flpV0o7+093dvXc+n9/fcZxdRSQhIq0iMuw4zr9E5Enf95/C2DqWqXI44us+4XneewB83syNijLKwibagHqyZmuJlHACpVaeYLUOxQy5a5VSt8XGrMTJbLsmoelCSGOkvOd5hwP4sekMDmPwZhIxSSwsF8XgsyKyREQuiY1ZqKepqAKAefPmtW3atOnPpldbLftGpYJP3/dfj9EWLFJ27YniuIoTAPzSTIaMrnuUALBKRP7LKDpu4RBUVUM7Z86cwxKJxN1Vum9H5/+01vrkJg2Ei9pgvVspdVnM4PQD+E0ulztveHh4LaZXg9DN+ifWcI5bykuPE2ZbKpV6h1LqwyLy6lgfttK+1jSLnFQNFZrjXiUit4vIDSJyR1mt0EyoodpuCalcyremUqnPkPwiyWTZpux0DOVVjA9rrR8F8BuSvzataOolojHGxPO8q0m+tZ4+dSLyz0KhcOjg4GCmAomUjEFsXAXiYRpjFH4dhuHpsUauhemyVswo71+VjUYvpQiLyK25XO7U4eHhdU08dqI4IO8Q13V3FpGRfD6/YmhoaP0UhLea/ZyP5+FvrYr+zRqpplKpIwG8i+QJJHeKGfnyDDVuIftV3vV6s70qk5Rwr4gscxznpv7+/ocrqE1aEpo5hASMzcbZXSn1aQDvJdlhbvpE7XawBRenruAZ9QO4nuRvMpnMbRjbBLaRVkaR4f2+UuqMOpIYBMCLIvKaKhNBXZjR6IlE4ickT4xlPGmjLAIAX/B9/yfT0NBG1+VNjuP8UWudjwxbTJme5/v+VxHr99fskGEFb9+GXSZPTKVr6HleUkSOJPkWAK8FsFsZCaBM9ZeTVL2p3ZWSnaolSmQAPArgLgB35HK5+4w63lpq0xLSlvCYksnkbo7jnCYip5HcvYq3NFUEVe4ZVcpGep7kX0Tkmnw+/6eYpxwZzka7FUQ1L591HOc7dZBRaJIY3mL2MjbrfYfiPsgCkj8nuZv5bMZU0W2O43xkw4YNT01jQ0sALVGWZuznf9VanxkEwbIpDi/GG+hag9P8UB7KnIi2rq6ul4nI4Wb66ctQTLXerFykLPlgvIjEZiqrUuKDSUR4Rin1uIjcrbW+T2v98ODgYH+VNTHj+sdZQqrtgY+3np+VSqWOI/l2ETlaKdVXYQFW8pYmOsdK3lF8caGMgF4E8KiI3EnyFq313WU1A83wiqIGlaeS/E0dSR5Rz7TTgyD4YRkZlf7ted6XAJxr0pPzxgN0RGSY5FmZTOb75e+ZputWADCZTJ7oOM7OWusHgiC4c5qHzizqd05R4V66nZ2duziOsy+A/UVkL+Ow7gygC0AHgNaJMusilSUiG02h/FqS/xaRp5RST2mtn3IcZ1V/f/9zVY5va7cssoS0FYhJxQ1jT09PRy6XO0QpdTSAw0VkP5I7Vlp88amJVS/A+DPmnxORx0neR3KliKyo0COvmdI8IqPjAVwfCw3WlN4tIv/j+/6XY2RSUpzJZHJXx3EuAvB6kwhQAJCIVBGAT/m+/yhm/jhpS0bbpp0iKox1Kb/3yWSyk2SniHQppWaJSFeV53sQQFZrPdjW1ja4fv16H2P3fSqtK1oC2r4JaUJvqaenpyOfz+9uqqb3ILmHiOxIci6AtIi0AEhWIKJhABsBBAAGROQ5AP8i+TTJpx3H+Wdra+ua1atXb9xCnlG81ug6ALPLQm3jKiMR+Znv+x/AaKiwlF2VSqXeRfJ8k0WXL55+ca/IDD48fwaoovHWBScwVBbbJkFN2H1/EuspHjmxiQiWkGpaNBMtwpbe3t5EGIad5b8Iw/BF3/c3YvORFdVU2lQuzjgZXQ+gHbXNkYnCdFcFQbAwptYEgO7u7p4XhuF3TKFrNNir1bT+uUFrfbopcp0O6dwWFs2yZ7UmNkiVvy0sITVFzqNBb6m82ro8oWEqMYaMSLbX2DA1IqMbgiB4G0aTPPJGFZ1G8hskdyzbK1pH8suZTObSGaqKLCwsLCFts+e3Nb2iBIpjn+slo2jP6NcmTBdiNGnhpSLyLaXUGyNVpJRqBQAR+RXJMzOZzBrM/L0iCwsLS0gWzVRGyWTyGKXU7+slI631pUEQfCAi1I6Ojm7XdT9P8pOmQ/cITKaRiNwbhuGZAwMDt1hVZGFhYQnJIn7No3ZJpwL4FUbrfSYio6gLwzd83z8TAJLJpKeU+i8Ap5Psi1oLGSJaIyLnBUFwMUYTHWyGkIWFhSUki9GU5HQ6/VUA59TR5VwDEK31l7LZ7Hc8z9sZwKkAPmYG6BVv6OjAv4vCMPxOrI+WTYe2sLCY1nDtJdhixO+gGKJLOY5zMYCTYyMealJGWut7SD6RTqevFJHXR/3+zFgLiIivtb5EKfWjWFfhKDxnycjCwsIqJEtExf2aZDJ5tFLqApL71NgOqCIxAaNFv4aI1orILyoQUaOtiywsLCwsIW0jGNNhwjQy/SrJTxkyqWWERBxjug1H81ZE5HEAl+bz+V8MDQ1tsERkYWFhCckiXgtVqoEyXSTeS/JLJHeqcypuvBOEG+sq/iKAG0XkF0EQ3IzRwl6bsGBhYWEJaTu8ZvH2IpsV4XZ2du6plDqF5HtJ7h5rle/USEDloy1CEVkO4AoRuS6bzf4j9j6riCwsLCwhWRTR29vbvmnTpn2UUkcBeCOA15Bsi8gEm/fHQpmaqTT0KwCwguR1ZvLro7GvtKOPLSwsLCFt59dKenp6OsIwPBzAviKyN0bb3/eVjTHOlRHRmGaQ5V3GtdYDAB4n+TcRub2lpeWedevWrS37fgd26qSFhYUlJHudkslkiuTDSqmdyl8QH3UxzkgLiMhGABtIPisiTwJ4CMADLS0tT5YRUEk5WRKysLDYHmDrkOpAW1tbbmRk5G4ReZUhih7TuDQo8hABYERE1otInuQaEfFJriP5T6XUP/P5/L9aW1tfWL9+/VAV4ouPtrBEZGFhsd3g/wNxT/MVCw0cbQAAAABJRU5ErkJggg==';
+function brandFooter(){
+  return '<div class="brandfooter"><img src="' + LOGO_B64 + '" alt="Thraksat" style="height:26px;display:block;margin:0 auto 6px">' +
+         '<span>اتعمل تحت @Thraksat</span></div>';
+}
+function statCard(title, big, note, chart, extra){
+  return '<div class="statcard">' +
+    '<div class="stattitle">' + esc(title) + '</div>' +
+    (big !== null && big !== undefined ? '<div class="statbig">' + big + '</div>' : '') +
+    (note ? '<div class="statnote">' + note + '</div>' : '') +
+    (chart || '') + (extra || '') + '</div>';
+}
+function renderStats(){
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إحصائيات</div>' +
+    '<button class="link" id="sp" title="طباعة أو حفظ PDF">🖨</button>' +
+    '<button class="link" id="sx" title="تصدير إكسل">⤓</button></div>' +
+    '<div id="statsbody"><div class="center pad"><span class="spin"></span></div></div>';
+  $('back').onclick = renderHome;
+  $('sx').onclick = function(){ exportStats(); };
+  $('sp').onclick = function(){
+    // the print dialog has a "save as PDF" option on both Windows and macOS
+    setTimeout(function(){ window.print(); }, 60);
+  };
+  statsLoad().then(function(){
+    var d = statsData();
+    var natCovered = STATS.patients.filter(function(p){ return p.nationality_id; }).length;
+    var body = '';
+    body += statCard('إجمالي المرضى', d.total.toLocaleString('ar-EG'),
+      'على الجهاز: ' + d.total.toLocaleString('ar-EG') + ' مريض · ' + STATS.records.length.toLocaleString('ar-EG') + ' سجل');
+    body += statCard('المسجلون لكل سنة', null, 'محسوب من رقم الملف',
+      svgBars(pairs(d.byYear).filter(function(x){ return x[0] !== 'غير مسجل'; }), '#1f6feb'));
+    var months = pairs(d.byMonth).filter(function(x){ return x[0] !== 'غير مسجل'; })
+      .sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); }).slice(-18);
+    body += statCard('آخر ١٨ شهر (عدد المسجلين)', null, 'كل عمود شهر', svgBars(months, '#0ea5a4'));
+    body += statCard('توزيع الأعمار', null, 'غير مسجل: ' + (d.ages['غير مسجل'] || 0),
+      svgBars(pairs(d.ages).filter(function(x){ return x[0] !== 'غير مسجل'; }), '#7c3aed'));
+    body += statCard('نوع الورم (Tumor)', null, 'مسجل لكل المرضى',
+      svgBars(pairs(d.tumor, 8), '#b45309'));
+    body += statCard('النوع (Type)', null, 'مسجل لكل المرضى',
+      svgBars(pairs(d.type, 8), '#be123c'));
+    body += statCard('الجنسية', null, 'مسجل عند ' + natCovered.toLocaleString('ar-EG') + ' من ' + d.total.toLocaleString('ar-EG'),
+      svgBars(pairs(d.nat, 8), '#0369a1'));
+    var govCovered = STATS.patients.filter(function(p){ return p.governorate; }).length;
+    body += statCard('المحافظة / المنطقة', null, 'مسجل عند ' + govCovered.toLocaleString('ar-EG') + ' من ' + d.total.toLocaleString('ar-EG'),
+      svgBars(pairs(d.gov, 12), '#0d9488'));
+    body += statCard('تصنيف المرض', null, 'غير مسجل: ' + (d.disease['غير مسجل'] || 0),
+      svgBars(pairs(d.disease, 8), '#4d7c0f'));
+    body += statCard('الحالة', null, 'غير مسجل: ' + (d.status['غير مسجل'] || 0),
+      svgBars(pairs(d.status, 8), '#a21caf'));
+    body += statCard('السجلات حسب النوع', null, 'العمليات والباثولوجي والكيماوي وMDT',
+      svgBars(pairs(d.recsByKind), '#334155'));
+    body += statCard('معدل التردد', (Math.round(d.freqAvg * 100) / 100) + ' سجل لكل مريض',
+      'متوسط عدد السجلات المسجلة لكل مريض', svgBars(pairs(d.freq), '#0f766e'));
+    body += statCard('أكثر ١٠ مرضى تكرارًا', null, '', '',
+      '<div class="stattable"><table><tr><th>الاسم</th><th>عدد السجلات</th></tr>' +
+      d.topPatients.map(function(t){ return '<tr><td>' + esc(t[0]) + '</td><td>' + t[1] + '</td></tr>'; }).join('') + '</table></div>');
+    // cross tables
+    var ageCols = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+','غير مسجل'];
+    body += statCard('توفيق: نوع الورم × الفئة العمرية', null, 'أعلى ٦ أنواع',
+      '', svgTable(d.crossTumorAge.map(function(r){ return { label: r.label, values: ageCols.map(function(c){ return r.cells[c] || 0; }) }; }), ['الورم'].concat(ageCols)));
+    body += statCard('توفيق: نوع الورم × السنة', null, 'آخر ٦ سنوات',
+      '', svgTable(d.crossTumorYear.map(function(r){ return { label: r.label, values: d.years.map(function(y){ return r.cells[y] || 0; }) }; }), ['الورم'].concat(d.years)));
+    body += statCard('توفيق: الجنسية × نوع الورم', null, 'أعلى ٦ جنسيات',
+      '', svgTable(d.crossNatTumor.map(function(r){ return { label: r.label, values: pairs(d.tumor, 6).map(function(t){ return r.cells[t[0]] || 0; }) }; }), ['الجنسية'].concat(pairs(d.tumor, 6).map(function(t){ return t[0]; }))));
+    body += statCard('توفيق: عدد السجلات × نوع الورم', null, 'هل المرضى المتكررون لهم نوع معين؟',
+      '', svgTable(d.crossFreqTumor.map(function(r){ return { label: r.label, values: ['بدون سجلات','سجل واحد','سجلان','٣ سجلات أو أكثر'].map(function(c){ return r.cells[c] || 0; }) }; }), ['الورم','بدون','١','٢','٣+']));
+    body += '<p class="muted center" style="font-size:12px">الإحصائيات محسوبة من النسخة المحفوظة على الجهاز. حدّثها من زر ⟳ في الشاشة الرئيسية.</p>';
+    body += brandFooter();
+    $('statsbody').innerHTML = body;
+  }).catch(function(e){ $('statsbody').innerHTML = '<div class="card center muted">مشكلة في قراءة البيانات</div>'; });
+}
+function exportStats(){
+  statsLoad().then(function(){
+    var d = statsData();
+    var rowsOf = function(list, a, b){ return [[a, b]].concat(list.map(function(x){ return [String(x[0]), x[1]]; })); };
+    var sheets = [
+      { name: 'الملخص', rows: [['البند','القيمة'], ['إجمالي المرضى', d.total], ['إجمالي السجلات', STATS.records.length], ['متوسط السجلات للمريض', Math.round(d.freqAvg * 100) / 100]] },
+      { name: 'حسب السنة', rows: rowsOf(pairs(d.byYear), 'السنة', 'عدد المرضى') },
+      { name: 'حسب الشهر', rows: rowsOf(pairs(d.byMonth).sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); }), 'الشهر', 'عدد المرضى') },
+      { name: 'الأعمار', rows: rowsOf(pairs(d.ages), 'الفئة', 'عدد المرضى') },
+      { name: 'نوع الورم', rows: rowsOf(pairs(d.tumor), 'الورم', 'عدد المرضى') },
+      { name: 'النوع', rows: rowsOf(pairs(d.type), 'النوع', 'عدد المرضى') },
+      { name: 'الجنسية', rows: rowsOf(pairs(d.nat), 'الجنسية', 'عدد المرضى') },
+      { name: 'المحافظة', rows: rowsOf(pairs(d.gov), 'المحافظة', 'عدد المرضى') },
+      { name: 'تصنيف المرض', rows: rowsOf(pairs(d.disease), 'التصنيف', 'عدد المرضى') },
+      { name: 'الحالة', rows: rowsOf(pairs(d.status), 'الحالة', 'عدد المرضى') },
+      { name: 'السجلات', rows: rowsOf(pairs(d.recsByKind), 'النوع', 'عدد السجلات') },
+      { name: 'التردد', rows: rowsOf(pairs(d.freq), 'عدد السجلات', 'عدد المرضى') },
+      { name: 'أكثر المرضى', rows: [['الاسم','عدد السجلات','رقم الملف']].concat(d.topPatients.map(function(t){ return [t[0], t[1], t[2]]; })) }
+    ];
+    var stamp = new Date().toISOString().slice(0, 10);
+    downloadBlob(buildXlsx(sheets), 'registry-stats-' + stamp + '.xlsx');
+    toast('تم تصدير الإحصائيات');
+  }).catch(function(){ toast('مشكلة في التصدير', true); });
+}
+
+function exportExcel(btn){
+  if (btn) { btn.disabled = true; btn.textContent = 'بيجهز الملف…'; }
+  Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
+    var patients = r[0].slice().sort(function(a, b){ return String(a.patient_id).localeCompare(String(b.patient_id)); });
+    var recs = r[1];
+    var byKind = { surgery: [], pathology: [], chemo: [], mdt: [] };
+    recs.forEach(function(x){ if (byKind[x.kind]) byKind[x.kind].push(x); });
+    var sheets = [
+      { name: 'المرضى', rows: [['الاسم', 'السن', 'الرقم المختصر', 'رقم الملف', 'الجنسية', 'المحافظة', 'الورم', 'النوع', 'المرض', 'الحالة']].concat(
+        patients.map(function(p){ return [p.name, p.age === '' || p.age == null ? '' : Number(p.age), p.short_no, p.patient_id, p.nationality_id, p.governorate || '', p.tumor, p.type, p.disease_id, p.status_id]; })) },
+      { name: 'العمليات', rows: [['التاريخ', 'رقم الملف', 'كود العملية', 'ملاحظات']].concat(
+        byKind.surgery.map(function(x){ return [x.date || '', x.patient_id, x.id, x.notes || '']; })) },
+      { name: 'الباثولوجي', rows: [['رقم الملف', 'الكود', 'الورم', 'النوع', 'المعمل', 'ملاحظات']].concat(
+        byKind.pathology.map(function(x){ return [x.patient_id, x.id, x.tumor || '', x.type || '', x.lab || '', x.notes || '']; })) },
+      { name: 'الكيماوي', rows: [['التاريخ', 'الرقم المختصر', 'الكود']].concat(
+        byKind.chemo.map(function(x){ return [x.date || '', x.patient_id, x.id]; })) },
+      { name: 'MDT', rows: [['التاريخ', 'الرقم المختصر', 'الكود']].concat(
+        byKind.mdt.map(function(x){ return [x.date || '', x.patient_id, x.id]; })) }
+    ];
+    var stamp = new Date().toISOString().slice(0, 10);
+    downloadBlob(buildXlsx(sheets), 'registry-patients-' + stamp + '.xlsx');
+    if (btn) { btn.disabled = false; btn.textContent = 'تصدير إكسل'; }
+    toast('تم تنزيل ملف إكسل (' + patients.length + ' مريض)');
+  }).catch(function(e){
+    if (btn) { btn.disabled = false; btn.textContent = 'تصدير إكسل'; }
+    toast('مشكلة في التصدير', true);
+  });
+}
+
+
+/* ---- Excel import: read an .xlsx on the device and merge it in ---- */
+function inflateRaw(bytes){
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('no-inflate'));
+  var ds = new DecompressionStream('deflate-raw');
+  var stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Response(stream).arrayBuffer().then(function(b){ return new Uint8Array(b); });
+}
+function readZip(buf){
+  var dv = new DataView(buf), u8 = new Uint8Array(buf), files = {}, i = buf.byteLength - 22;
+  while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw new Error('bad zip');
+  var count = dv.getUint16(i + 10, true), off = dv.getUint32(i + 16, true);
+  for (var n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    var method = dv.getUint16(off + 10, true);
+    var csize = dv.getUint32(off + 20, true);
+    var nameLen = dv.getUint16(off + 28, true), extraLen = dv.getUint16(off + 30, true), cmtLen = dv.getUint16(off + 32, true);
+    var lho = dv.getUint32(off + 42, true);
+    var name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+    var lnameLen = dv.getUint16(lho + 26, true), lextraLen = dv.getUint16(lho + 28, true);
+    var dataStart = lho + 30 + lnameLen + lextraLen;
+    files[name] = { method: method, bytes: u8.subarray(dataStart, dataStart + csize) };
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return files;
+}
+function zipEntry(files, name){
+  var f = files[name];
+  if (!f) return Promise.resolve(null);
+  if (f.method === 0) return Promise.resolve(f.bytes);
+  return inflateRaw(f.bytes);
+}
+function sheetTargets(files){
+  return zipEntry(files, 'xl/workbook.xml').then(function(b){
+    var xml = new TextDecoder().decode(b);
+    var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    var out = [];
+    Array.prototype.forEach.call(doc.getElementsByTagName('sheet'), function(sh, i){
+      out.push({ name: sh.getAttribute('name'), rid: sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'), index: i + 1 });
+    });
+    return zipEntry(files, 'xl/_rels/workbook.xml.rels').then(function(rb){
+      var rels = {};
+      if (rb) {
+        var rdoc = new DOMParser().parseFromString(new TextDecoder().decode(rb), 'application/xml');
+        Array.prototype.forEach.call(rdoc.getElementsByTagName('Relationship'), function(r){
+          rels[r.getAttribute('Id')] = r.getAttribute('Target');
+        });
+      }
+      out.forEach(function(s){
+        var t = rels[s.rid] || ('worksheets/sheet' + s.index + '.xml');
+        s.path = t.charAt(0) === '/' ? t.slice(1) : ('xl/' + t);
+      });
+      return out;
+    });
+  });
+}
+function colIndex(ref){
+  var m = /^([A-Z]+)/.exec(ref || '');
+  if (!m) return 0;
+  var n = 0;
+  for (var i = 0; i < m[1].length; i++) n = n * 26 + (m[1].charCodeAt(i) - 64);
+  return n - 1;
+}
+function parseSheet(xml){
+  var doc = new DOMParser().parseFromString(xml, 'application/xml');
+  var shared = [];
+  var rows = [];
+  var sheetRows = doc.getElementsByTagName('row');
+  for (var r = 0; r < sheetRows.length; r++) {
+    var cells = sheetRows[r].getElementsByTagName('c');
+    var row = [];
+    for (var c = 0; c < cells.length; c++) {
+      var cell = cells[c];
+      var idx = colIndex(cell.getAttribute('r'));
+      var t = cell.getAttribute('t');
+      var vEl = cell.getElementsByTagName('v')[0];
+      var isEl = cell.getElementsByTagName('t')[0];
+      var val = '';
+      if (t === 'inlineStr' && isEl) val = isEl.textContent;
+      else if (t === 's' && vEl) val = shared[Number(vEl.textContent)] || '';
+      else if (vEl) val = vEl.textContent;
+      while (row.length < idx) row.push('');
+      row[idx] = val;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+function readXlsx(file){
+  return file.arrayBuffer().then(function(buf){
+    var files = readZip(buf);
+    var sharedP = zipEntry(files, 'xl/sharedStrings.xml').then(function(sb){
+      var list = [];
+      if (!sb) return list;
+      var sdoc = new DOMParser().parseFromString(new TextDecoder().decode(sb), 'application/xml');
+      Array.prototype.forEach.call(sdoc.getElementsByTagName('si'), function(si){
+        var ts = si.getElementsByTagName('t'); var txt = '';
+        for (var k = 0; k < ts.length; k++) txt += ts[k].textContent;
+        list.push(txt);
+      });
+      return list;
+    });
+    return Promise.all([sharedP, sheetTargets(files)]).then(function(res){
+      var shared = res[0], targets = res[1];
+      var want = targets.filter(function(t){ return /new code|المرضى|patients/i.test(t.name); })[0] || targets[0];
+      return zipEntry(files, want.path).then(function(xb){
+        var xml = new TextDecoder().decode(xb);
+        // inline the shared strings so parseSheet can resolve them
+        var doc = new DOMParser().parseFromString(xml, 'application/xml');
+        Array.prototype.forEach.call(doc.getElementsByTagName('c'), function(cell){
+          if (cell.getAttribute('t') === 's') {
+            var v = cell.getElementsByTagName('v')[0];
+            if (v) {
+              var txt = shared[Number(v.textContent)] || '';
+              var is = doc.createElement('is');
+              var t = doc.createElement('t');
+              t.textContent = txt; is.appendChild(t);
+              cell.setAttribute('t', 'inlineStr');
+              while (cell.firstChild) cell.removeChild(cell.firstChild);
+              cell.appendChild(is);
+            }
+          }
+        });
+        return { sheet: want.name, rows: parseSheet(new XMLSerializer().serializeToString(doc)) };
+      });
+    });
+  });
+}
+var IMPORT_COLS = [
+  { key: 'name', idx: 0, names: ['name', 'الاسم', 'اسم المريض'] },
+  { key: 'age', idx: 1, names: ['age', 'السن', 'العمر'] },
+  { key: 'short_no', idx: 2, names: ['short', 'short_no', 'الرقم المختصر'] },
+  { key: 'patient_id', idx: 3, names: ['patient id', 'file number', 'رقم الملف'] },
+  { key: 'nationality_id', idx: 4, names: ['nationaliy', 'nationality', 'الجنسية'] },
+  { key: 'tumor', idx: 5, names: ['tumor', 'الورم'] },
+  { key: 'type', idx: 6, names: ['type', 'النوع'] },
+  { key: 'disease_id', idx: 7, names: ['disease', 'المرض'] },
+  { key: 'status_id', idx: 11, names: ['status', 'الحالة'] },
+  { key: 'governorate', idx: 13, names: ['governorate', 'governorat', 'region', 'المحافظة', 'محافظة', 'المنطقة'] }
+];
+function mapImportRows(rows){
+  var header = (rows[0] || []).map(function(h){ return String(h || '').trim().toLowerCase(); });
+  var map = {};
+  IMPORT_COLS.forEach(function(c){
+    var found = -1;
+    for (var i = 0; i < header.length; i++) {
+      if (c.names.some(function(n){ return header[i] === n.toLowerCase() || header[i].indexOf(n.toLowerCase()) === 0; })) { found = i; break; }
+    }
+    map[c.key] = found >= 0 ? found : c.idx;
+  });
+  var out = [];
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r] || [];
+    var rec = {};
+    Object.keys(map).forEach(function(k){ rec[k] = String(row[map[k]] == null ? '' : row[map[k]]).trim(); });
+    if (!rec.name && !rec.patient_id) continue;
+    out.push(rec);
+  }
+  return { rows: out, header: header, map: map };
+}
+function importExcel(file, statusEl){
+  var say = function(t){ if (statusEl) statusEl.textContent = t; };
+  say('بيقرا الملف…');
+  return readXlsx(file).then(function(parsed){
+    var mapped = mapImportRows(parsed.rows);
+    var rows = mapped.rows;
+    if (!rows.length) throw new Error('مفيش صفوف في الشيت «' + parsed.sheet + '»');
+    say('بيطابق مع اللي موجود…');
+    return Promise.all([LDB.all('patients')]).then(function(res){
+      var byId = {}, haveShort = {};
+      res[0].forEach(function(p){
+        if (p.patient_id) byId[String(p.patient_id)] = p;
+        if (p.short_no) haveShort['s:' + String(p.short_no)] = 1;
+      });
+      var fresh = [], updates = [], dup = 0, bad = 0, seen = {}, same = 0;
+      var FIELDS = ['name', 'age', 'nationality_id', 'governorate', 'tumor', 'type', 'disease_id', 'status_id'];
+      rows.forEach(function(r){
+        if (!r.name || !r.patient_id) { bad++; return; }
+        if (seen[r.patient_id]) { dup++; return; }
+        seen[r.patient_id] = 1;
+        var cur = byId[r.patient_id];
+        if (!cur) {
+          if (haveShort['s:' + r.short_no]) { dup++; return; }
+          fresh.push(r);
+          return;
+        }
+        var changes = {};
+        FIELDS.forEach(function(f){
+          var to = String(r[f] == null ? '' : r[f]).trim();
+          var from = String(cur[f] == null ? '' : cur[f]).trim();
+          if (to === '') return;                        // blank cell never wipes an existing value
+          if (String(Number(from)) === String(Number(to)) && from !== '' && to !== '' && !isNaN(Number(from)) && !isNaN(Number(to))) return;
+          if (from !== to) changes[f] = { from: from, to: to };
+        });
+        if (Object.keys(changes).length) updates.push({ patient_id: r.patient_id, name: cur.name || r.name, changes: changes, row: r });
+        else same++;
+      });
+      return { sheet: parsed.sheet, total: rows.length, fresh: fresh, updates: updates, dup: dup, bad: bad, same: same };
+    });
+  });
+}
+function runImport(fresh, updates, statusEl){
+  var say = function(t){ if (statusEl) statusEl.textContent = t; };
+  var size = 100, idx = 0;
+  var addChunks = [], updChunks = [];
+  for (var i = 0; i < fresh.length; i += size) addChunks.push(fresh.slice(i, i + size));
+  for (var j = 0; j < updates.length; j += size) updChunks.push(updates.slice(j, j + size));
+  var added = 0, skipped = 0, updated = 0;
+  return addChunks.reduce(function(p, chunk){
+    return p.then(function(){
+      idx++;
+      say('بيضيف ' + Math.min(idx * size, fresh.length) + ' من ' + fresh.length + '…');
+      return call('importPatients', { rows: chunk }).then(function(d){
+        added += d.added || 0; skipped += d.skipped || 0;
+      });
+    });
+  }, Promise.resolve()).then(function(){
+    idx = 0;
+    return updChunks.reduce(function(p, chunk){
+      return p.then(function(){
+        idx++;
+        say('بيعدّل ' + Math.min(idx * size, updates.length) + ' من ' + updates.length + '…');
+        return call('importPatients', { updates: chunk }).then(function(d){
+          updated += d.updated || 0;
+        });
+      });
+    }, Promise.resolve());
+  }).then(function(){
+    return { added: added, skipped: skipped, updated: updated };
+  });
+}
+
+function dbInfo(){
+  var e = $('dbinfo'); if (!e) return;
+  var at = dbAge();
+  Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
+    var when = at ? at.toLocaleString('ar-EG') : 'لسه مفيش تحميل كامل';
+    var t = 'على الجهاز: ' + r[0].length + ' مريض و' + r[1].length + ' سجل · آخر تحديث: ' + when;
+    if (pendingCount()) t += ' · ' + pendingCount() + ' تغيير مستني الرفع';
+    var el = $('dbinfo'); if (el) el.textContent = t;
+  }).catch(function(){});
+}
+function renderSettings(){
+  $('app').innerHTML =
+    '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إعدادات</div><span style="width:52px"></span></div>' +
+    '<div class="card">' +
+      '<h2 style="margin-top:0">تغيير كود الدخول</h2>' +
+      field('old', 'الكود الحالي', '<input id="f_old" type="tel" inputmode="numeric">') +
+      field('new', 'الكود الجديد', '<input id="f_new" type="tel" inputmode="numeric">') +
+      '<button id="chg">تغيير</button>' +
+    '</div>' +
+    '<div class="card">' +
+      '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
+      '<p class="muted" id="dbinfo">بتحميل…</p>' +
+      '<button class="ghost" id="dbsync">تحديث قاعدة البيانات</button>' +
+      '<button class="ghost" id="xl2" style="margin-top:10px">تصدير إكسل (.xlsx)</button>' +
+      '<button class="ghost" id="xlin" style="margin-top:10px">استيراد إكسل (.xlsx)</button>' +
+      '<input type="file" id="xlfile" accept=".xlsx" style="display:none">' +
+      '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
+      '<div id="xlpreview"></div>' +
+    '</div>' +
+    '<div class="card center"><button class="ghost" id="out">خروج</button></div>';
+  $('back').onclick = renderHome;
+  dbInfo();
+  $('xl2').onclick = function(){ exportExcel($('xl2')); };
+  $('xlin').onclick = function(){ $('xlfile').click(); };
+  $('xlfile').onchange = function(){
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var st = $('xlstatus');
+    st.textContent = 'بيقرا الملف…';
+    importExcel(f, st).then(function(r){
+      var LBL = { name: 'الاسم', age: 'السن', nationality_id: 'الجنسية', governorate: 'المحافظة', tumor: 'الورم', type: 'النوع', disease_id: 'المرض', status_id: 'الحالة' };
+      var msg = 'الشيت «' + r.sheet + '»: ' + r.total + ' صف · جديد ' + r.fresh.length +
+                ' · تعديل ' + r.updates.length + ' · مكرر ' + r.dup + (r.bad ? ' · ناقص ' + r.bad : '') +
+                (r.same ? ' · مطابق ' + r.same : '');
+      var detail = '';
+      r.updates.slice(0, 12).forEach(function(u){
+        var parts = Object.keys(u.changes).map(function(k){ return LBL[k] + ': ' + u.changes[k].from + ' ← ' + u.changes[k].to; });
+        detail += '\n• ' + u.name + ' — ' + parts.join(' · ');
+      });
+      if (r.updates.length > 12) detail += '\n… و' + (r.updates.length - 12) + ' كمان';
+      var box = $('xlpreview');
+      if (box) {
+        box.innerHTML = r.updates.length ? '<div class="card" style="text-align:right"><b>هيتغير:</b><div class="muted" style="white-space:pre-wrap;font-size:13px">' + esc(detail.trim()) + '</div></div>' : '';
+      }
+      st.textContent = msg;
+      if (!r.fresh.length && !r.updates.length) { toast('مفيش حاجة جديدة ولا تعديلات'); return; }
+      if (!confirm(msg + (detail ? '\n' + detail : '') + '\n\nأنفذ ده في الملف؟')) { st.textContent = msg + ' (اتلغى)'; return; }
+      runImport(r.fresh, r.updates, st).then(function(out){
+        st.textContent = 'تم: اتضاف ' + out.added + ' · اتعدل ' + out.updated + (out.skipped ? ' · اتخطى ' + out.skipped : '');
+        toast('تم: +' + out.added + ' جديد · ' + out.updated + ' تعديل');
+        if (box) box.innerHTML = '';
+        syncAll(function(i, n, tab){ st.textContent = 'بيحدث النسخة المحلية: ' + tab; }).then(function(){ dbInfo(); });
+      }).catch(function(e){ st.textContent = 'الرفع وقف: ' + ((e && e.message) || 'خطأ'); });
+    }).catch(function(e){ st.textContent = 'مشكلة في الملف: ' + ((e && e.message) || 'خطأ'); });
+    this.value = '';
+  };
+  $('dbsync').onclick = function(){
+    if (!online()) { toast('محتاج نت عشان تحدّث قاعدة البيانات', true); return; }
+    $('dbsync').disabled = true;
+    syncAll(function(i, n, tab){ var e = $('dbinfo'); if (e) e.textContent = 'بيحمّل ' + tab + ' (' + i + '/' + n + ')…'; })
+      .then(function(){ $('dbsync').disabled = false; dbInfo(); toast('قاعدة البيانات اتحدثت'); })
+      .catch(function(){ $('dbsync').disabled = false; toast('التحديث وقف', true); });
+  };
+  $('chg').onclick = function(){
+    call('changeCode', { old: $('f_old').value, code: $('f_new').value })
+      .then(function(){ toast('تم تغيير الكود'); renderHome(); })
+      .catch(function(e){ toast(e.message || 'مشكلة', true); });
+  };
+  $('out').onclick = function(){
+    call('logout', {}).catch(function(){});
+    STATE.token = ''; localStorage.removeItem(TOKEN_KEY); renderGate();
+  };
+}
+
+/* ------------------------------------------------------------ استعلام حر
+   أي حقل من أي تبويب، أي فلتر، وأي توليفة تجميع. الحساب كله على النسخة
+   المحفوظة على الجهاز، فالاستعلام بيسأل في كل المرضى وكل السجلات وبيشتغل
+   بدون نت. النتيجة: عدد + رسم أعمدة + جدول توفيق + قائمة + تصدير إكسل. */
+var QSTATE = { base: 'patient', filters: [], g1: '', g2: '', cache: null, result: null };
+var QKIND = { surgery: 'عملية جراحية', pathology: 'باثولوجي', chemo: 'كيماوي', mdt: 'MDT' };
+var QOPS = [
+  { v: '=', l: 'يساوي' }, { v: 'contains', l: 'يحتوي' },
+  { v: 'gt', l: 'أكبر من' }, { v: 'lt', l: 'أقل من' },
+  { v: 'empty', l: 'فاضي' }, { v: 'notempty', l: 'مش فاضي' }
+];
+
+var QF_PAT = [
+  { k: 'name', l: 'الاسم', t: 'text' },
+  { k: 'patient_id', l: 'رقم الملف', t: 'text' },
+  { k: 'short_no', l: 'الرقم المختصر', t: 'text' },
+  { k: 'age', l: 'السن', t: 'num' },
+  { k: 'ageBand', l: 'الفئة العمرية', t: 'text', get: function(p){ return ageBand(p.age); } },
+  { k: 'governorate', l: 'المحافظة / المنطقة', t: 'text' },
+  { k: 'nationality', l: 'الجنسية', t: 'lookup', get: function(p){ return natName(p.nationality_id); } },
+  { k: 'tumor', l: 'نوع الورم', t: 'code' },
+  { k: 'type', l: 'النوع', t: 'code' },
+  { k: 'disease_id', l: 'تصنيف المرض', t: 'code' },
+  { k: 'status_id', l: 'الحالة', t: 'code' },
+  { k: 'regYear', l: 'سنة التسجيل', t: 'text', get: function(p){ var m = pMonth(p); return m ? String(m.y) : ''; } },
+  { k: 'regMonth', l: 'شهر التسجيل', t: 'text', get: function(p){ var m = pMonth(p); return m ? m.key : ''; } },
+  { k: 'recCount', l: 'عدد السجلات', t: 'num' }
+];
+
+var QF_REC = [
+  { k: 'kindLabel', l: 'نوع السجل', t: 'text' },
+  { k: 'id', l: 'كود السجل', t: 'text' },
+  { k: 'date', l: 'تاريخ السجل', t: 'date' },
+  { k: 'recYear', l: 'سنة السجل', t: 'text' },
+  { k: 'recMonth', l: 'شهر السجل', t: 'text' },
+  { k: 'tumor', l: 'نوع الورم (باثولوجي)', t: 'code' },
+  { k: 'type', l: 'النوع (باثولوجي)', t: 'code' },
+  { k: 'lab', l: 'المعمل', t: 'code' },
+  { k: 'p_name', l: 'اسم المريض', t: 'text' },
+  { k: 'p_gov', l: 'محافظة المريض', t: 'text' },
+  { k: 'p_nat', l: 'جنسية المريض', t: 'text' },
+  { k: 'p_tumor', l: 'ورم المريض', t: 'code' },
+  { k: 'p_type', l: 'نوع المريض', t: 'code' },
+  { k: 'p_status', l: 'حالة المريض', t: 'code' },
+  { k: 'p_year', l: 'سنة تسجيل المريض', t: 'text' },
+  { k: 'p_ageBand', l: 'فئة عمر المريض', t: 'text' }
+];
+
+function qFields(){ return QSTATE.base === 'patient' ? QF_PAT : QF_REC; }
+function qField(k){
+  var a = qFields();
+  for (var i = 0; i < a.length; i++) if (a[i].k === k) return a[i];
+  return null;
+}
+function qLabel(k){ var f = qField(k); return f ? f.l : k; }
+function qVal(f, row){
+  if (!f) return '';
+  var v = f.get ? f.get(row) : row[f.k];
+  return v === null || v === undefined ? '' : String(v);
+}
+
+/* one row per patient, or one row per record with the patient's fields joined in */
+function qLoad(){
+  return Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(res){
+    var P = res[0] || [], R = res[1] || [];
+    var counts = {};
+    R.forEach(function(r){ if (r.patient_id) counts[r.patient_id] = (counts[r.patient_id] || 0) + 1; });
+    if (QSTATE.base === 'patient') {
+      return P.map(function(p){
+        var o = {};
+        for (var k in p) o[k] = p[k];
+        o.recCount = counts[p.patient_id] || 0;
+        return o;
+      });
+    }
+    var byId = {}, byShort = {};
+    P.forEach(function(p){
+      if (p.patient_id) byId[p.patient_id] = p;
+      if (p.short_no) byShort[p.short_no] = p;
+    });
+    return R.map(function(r){
+      var o = {};
+      for (var k in r) o[k] = r[k];
+      var p = r.by_short ? byShort[r.patient_id] : byId[r.patient_id];
+      o.p_name = p ? p.name : '';
+      o.p_gov = p ? (p.governorate || '') : '';
+      o.p_nat = p ? natName(p.nationality_id) : '';
+      o.p_tumor = p ? p.tumor : '';
+      o.p_type = p ? p.type : '';
+      o.p_status = p ? p.status_id : '';
+      var m = p ? pMonth(p) : null;
+      o.p_year = m ? String(m.y) : '';
+      o.p_ageBand = p ? ageBand(p.age) : '';
+      o.kindLabel = QKIND[r.kind] || r.kind || '';
+      o.recYear = String(r.date || '').slice(0, 4);
+      o.recMonth = String(r.date || '').slice(0, 7);
+      return o;
+    });
+  });
+}
+
+function qMatch(row, filters){
+  for (var i = 0; i < filters.length; i++) {
+    var fl = filters[i];
+    if (!fl.field) continue;
+    var f = qField(fl.field);
+    if (!f) continue;
+    var v = qVal(f, row).trim();
+    var want = String(fl.value === undefined || fl.value === null ? '' : fl.value).trim();
+    var op = fl.op || '=';
+    if (op === 'empty') { if (v !== '') return false; continue; }
+    if (op === 'notempty') { if (v === '') return false; continue; }
+    if (op === 'contains') { if (normAr(v).indexOf(normAr(want)) === -1) return false; continue; }
+    if (op === 'gt' || op === 'lt') {
+      var a = parseFloat(v), b = parseFloat(want);
+      if (isNaN(a) || isNaN(b)) return false;
+      if (op === 'gt' ? a <= b : a >= b) return false;
+      continue;
+    }
+    if (normAr(v) !== normAr(want)) return false;
+  }
+  return true;
+}
+
+function qGroup(rows, g1, g2){
+  var f1 = qField(g1), f2 = g2 ? qField(g2) : null;
+  var map = {}, order = [];
+  rows.forEach(function(r){
+    var a = qVal(f1, r) || 'غير مسجل';
+    var b = f2 ? (qVal(f2, r) || 'غير مسجل') : '';
+    var key = a + '\u0001' + b;
+    if (!map[key]) { map[key] = { a: a, b: b, n: 0 }; order.push(key); }
+    map[key].n++;
+  });
+  return order.map(function(k){ return map[k]; });
+}
+
+function qGroupOpts(sel){
+  var h = '<option value="">بدون تجميع</option>';
+  qFields().forEach(function(f){
+    h += '<option value="' + esc(f.k) + '"' + (f.k === sel ? ' selected' : '') + '>' + esc(f.l) + '</option>';
+  });
+  return h;
+}
+
+function qValueOpts(fieldKey){
+  var f = qField(fieldKey);
+  if (!fieldKey || !f || f.t === 'num' || f.t === 'date') return [];
+  var seen = {}, out = [];
+  (QSTATE.cache || []).forEach(function(r){
+    var v = qVal(f, r).trim();
+    if (!v || seen[v]) return;
+    seen[v] = 1; out.push(v);
+  });
+  out.sort(function(a, b){ return String(a).localeCompare(String(b)); });
+  return out.slice(0, 60);
+}
+
+function renderQuery(){
+  $('app').innerHTML =
+    '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
+    '<button class="link" id="qx" title="تصدير النتيجة">⤓</button></div>' +
+    '<div class="card">' +
+      field('q_base', 'البيانات', '<select id="q_base">' +
+        '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +
+        '<option value="record"' + (QSTATE.base === 'record' ? ' selected' : '') + '>السجلات (عمليات / باثولوجي / كيماوي / MDT)</option>' +
+        '</select>') +
+      '<div id="q_filters"></div>' +
+      '<button class="ghost" id="q_add" style="margin:0 0 14px">+ فلتر</button>' +
+      field('q_g1', 'تجميع حسب', '<select id="q_g1">' + qGroupOpts(QSTATE.g1) + '</select>') +
+      field('q_g2', 'وتقسيم تاني (اختياري)', '<select id="q_g2">' + qGroupOpts(QSTATE.g2) + '</select>') +
+      '<div class="row"><button id="q_run">احسب</button>' +
+        '<button class="ghost" id="q_save">حفظ الاستعلام</button>' +
+        '<button class="ghost" id="q_saved">المحفوظة</button></div>' +
+      '<div id="q_namerow" class="hidden"><input id="q_name" placeholder="اسم الاستعلام" style="margin-top:10px">' +
+        '<button class="ghost" id="q_dosave" style="margin-top:8px">حفظ</button></div>' +
+    '</div>' +
+    '<div id="q_out"><div class="center pad"><span class="spin"></span></div></div>';
+
+  $('back').onclick = renderHome;
+  $('qx').onclick = function(){ qExport(); };
+  $('q_base').onchange = function(){
+    QSTATE.base = this.value; QSTATE.filters = []; QSTATE.g1 = ''; QSTATE.g2 = '';
+    QSTATE.result = null; renderQuery();
+  };
+  $('q_g1').onchange = function(){ QSTATE.g1 = this.value; };
+  $('q_g2').onchange = function(){ QSTATE.g2 = this.value; };
+  $('q_add').onclick = function(){
+    QSTATE.filters.push({ field: '', op: '=', value: '' });
+    qDrawFilters();
+  };
+  $('q_run').onclick = qRun;
+  $('q_save').onclick = function(){ $('q_namerow').classList.remove('hidden'); $('q_name').focus(); };
+  $('q_dosave').onclick = function(){
+    var name = ($('q_name').value || '').trim();
+    if (!name) { toast('اكتب اسم للاستعلام', true); return; }
+    var list = qSaved();
+    list.unshift({ name: name, base: QSTATE.base, filters: QSTATE.filters, g1: QSTATE.g1, g2: QSTATE.g2, at: new Date().toISOString() });
+    try { localStorage.setItem('pr_queries', JSON.stringify(list.slice(0, 40))); } catch (e) {}
+    $('q_namerow').classList.add('hidden'); $('q_name').value = '';
+    toast('الاستعلام اتحفظ');
+  };
+  $('q_saved').onclick = qSavedPanel;
+
+  qDrawFilters();
+  qLoad().then(function(rows){ QSTATE.cache = rows; qDrawFilters(); qRun(); })
+    .catch(function(){ $('q_out').innerHTML = '<div class="card center muted">مشكلة في قراءة البيانات</div>'; });
+}
+
+function qDrawFilters(){
+  var f = qFields();
+  var h = '';
+  if (!QSTATE.filters.length) h = '<p class="muted" style="margin:0 0 10px">من غير فلتر: النتيجة كل البيانات. أضف فلتر عشان تحدد شريحة.</p>';
+  QSTATE.filters.forEach(function(fl, i){
+    var opts = '<option value="">— اختر حقل —</option>';
+    f.forEach(function(x){ opts += '<option value="' + esc(x.k) + '"' + (x.k === fl.field ? ' selected' : '') + '>' + esc(x.l) + '</option>'; });
+    var ops = QOPS.map(function(o){ return '<option value="' + o.v + '"' + (o.v === fl.op ? ' selected' : '') + '>' + o.l + '</option>'; }).join('');
+    var vals = qValueOpts(fl.field);
+    var listId = 'ql_' + i;
+    var dl = vals.length ? '<datalist id="' + listId + '">' + vals.map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' : '';
+    h += '<div class="qrow">' +
+      '<select class="qf" data-i="' + i + '">' + opts + '</select>' +
+      '<select class="qo" data-i="' + i + '">' + ops + '</select>' +
+      '<input class="qv" data-i="' + i + '" value="' + esc(fl.value) + '" placeholder="القيمة"' +
+        (vals.length ? ' list="' + listId + '"' : '') + '>' +
+      '<button class="qx" data-i="' + i + '" title="احذف الفلتر">✕</button>' + dl +
+      '</div>';
+  });
+  var box = $('q_filters');
+  if (!box) return;
+  box.innerHTML = h;
+  Array.prototype.forEach.call(box.querySelectorAll('.qf'), function(el){
+    el.onchange = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].field = el.value; qDrawFilters(); };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('.qo'), function(el){
+    el.onchange = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].op = el.value; };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('.qv'), function(el){
+    el.oninput = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].value = el.value; };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('.qx'), function(el){
+    el.onclick = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters.splice(i, 1); qDrawFilters(); };
+  });
+}
+
+function qRun(){
+  if (!QSTATE.cache) return;
+  var hit = QSTATE.cache.filter(function(r){ return qMatch(r, QSTATE.filters); });
+  var groups = QSTATE.g1 ? qGroup(hit, QSTATE.g1, QSTATE.g2) : null;
+  QSTATE.result = { total: hit.length, all: QSTATE.cache.length, rows: hit, groups: groups, base: QSTATE.base };
+  qOut();
+}
+
+function qFilterText(){
+  if (!QSTATE.filters.length) return 'بدون فلتر';
+  return QSTATE.filters.map(function(fl){
+    var op = QOPS.filter(function(o){ return o.v === (fl.op || '='); })[0];
+    var opTxt = op ? op.l : 'يساوي';
+    if ((fl.op || '=') === 'empty' || fl.op === 'notempty') return qLabel(fl.field) + ' ' + opTxt;
+    return qLabel(fl.field) + ' ' + opTxt + ' «' + fl.value + '»';
+  }).join(' · ');
+}
+
+function qOut(){
+  var r = QSTATE.result;
+  var out = $('q_out');
+  if (!out) return;
+  if (!r) { out.innerHTML = ''; return; }
+  var g1 = QSTATE.g1, g2 = QSTATE.g2;
+  var h = '<div class="card">' +
+    '<div class="stattitle">النتيجة</div>' +
+    '<div class="statbig">' + r.total.toLocaleString('ar-EG') + '</div>' +
+    '<div class="statnote">من إجمالي ' + r.all.toLocaleString('ar-EG') + ' · ' + esc(qFilterText()) +
+      (g1 ? ' · تجميع: ' + esc(qLabel(g1)) + (g2 ? ' × ' + esc(qLabel(g2)) : '') : '') + '</div>' +
+    '</div>';
+
+  if (r.groups && r.groups.length) {
+    var agg = {}, order = [];
+    r.groups.forEach(function(g){ if (agg[g.a] === undefined) { agg[g.a] = 0; order.push(g.a); } agg[g.a] += g.n; });
+    var list = order.map(function(k){ return [k, agg[k]]; })
+      .sort(function(a, b){ return b[1] - a[1] || String(a[0]).localeCompare(String(b[0])); });
+    h += statCard(g1 === 'regYear' || g1 === 'recYear' ? 'العدد لكل سنة' : 'العدد حسب ' + qLabel(g1), null,
+      'أعلى ' + Math.min(12, list.length) + ' من ' + list.length, svgBars(list.slice(0, 12), '#1f6feb'));
+    if (g2) {
+      var cols = [];
+      r.groups.forEach(function(g){ if (cols.indexOf(g.b) === -1) cols.push(g.b); });
+      cols = cols.slice(0, 8);
+      var rows = list.slice(0, 10).map(function(kv){
+        var cells = {};
+        r.groups.forEach(function(g){ if (g.a === kv[0]) cells[g.b] = (cells[g.b] || 0) + g.n; });
+        return { label: kv[0], values: cols.map(function(c){ return cells[c] || 0; }) };
+      });
+      h += statCard('توفيق: ' + qLabel(g1) + ' × ' + qLabel(g2), null, 'أعلى ١٠ من الأول',
+        '', svgTable(rows, [qLabel(g1)].concat(cols)));
+    }
+  }
+
+  var cols2 = r.base === 'patient'
+    ? [['الاسم', 'name'], ['رقم الملف', 'patient_id'], ['السن', 'age'], ['المحافظة', 'governorate'], ['الورم', 'tumor'], ['النوع', 'type'], ['الحالة', 'status_id']]
+    : [['نوع السجل', 'kindLabel'], ['الكود', 'id'], ['التاريخ', 'date'], ['المريض', 'p_name'], ['المحافظة', 'p_gov'], ['ورم المريض', 'p_tumor']];
+  var shown = r.rows.slice(0, 200);
+  h += '<div class="card"><div class="stattitle">القائمة' + (r.rows.length > shown.length ? ' (أول ٢٠٠ من ' + r.rows.length.toLocaleString('ar-EG') + ')' : '') + '</div>' +
+    '<div class="stattable"><table><tr>' + cols2.map(function(c){ return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>' +
+    shown.map(function(row){
+      return '<tr>' + cols2.map(function(c){
+        var v = row[c[1]] === undefined || row[c[1]] === null ? '' : String(row[c[1]]);
+        return '<td>' + (/^[-\w]+$/.test(v) && /[A-Za-z0-9]/.test(v) ? codeSafe(v) : esc(v)) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</table></div></div>';
+  out.innerHTML = h;
+}
+
+function qExport(){
+  var r = QSTATE.result;
+  if (!r) { toast('احسب الاستعلام الأول', true); return; }
+  var baseLbl = r.base === 'patient' ? 'المرضى' : 'السجلات';
+  var sheets = [
+    { name: 'الملخص', rows: [
+      ['البند', 'القيمة'],
+      ['البيانات', baseLbl],
+      ['الفلاتر', qFilterText()],
+      ['التجميع', (QSTATE.g1 ? qLabel(QSTATE.g1) : 'بدون') + (QSTATE.g2 ? ' × ' + qLabel(QSTATE.g2) : '')],
+      ['عدد النتائج', r.total],
+      ['إجمالي البيانات', r.all],
+      ['التاريخ', new Date().toISOString().slice(0, 16).replace('T', ' ')]
+    ] }
+  ];
+  if (r.groups && r.groups.length) {
+    sheets.push({ name: 'المجموعات', rows: [['المجموعة', QSTATE.g2 ? 'التقسيم' : 'عدد', 'العدد']].concat(
+      r.groups.map(function(g){ return QSTATE.g2 ? [g.a, g.b, g.n] : [g.a, g.n]; })) });
+  }
+  var cols2 = r.base === 'patient'
+    ? [['الاسم', 'name'], ['رقم الملف', 'patient_id'], ['الرقم المختصر', 'short_no'], ['السن', 'age'],
+       ['المحافظة', 'governorate'], ['الجنسية', 'nationality'], ['الورم', 'tumor'], ['النوع', 'type'],
+       ['تصنيف المرض', 'disease_id'], ['الحالة', 'status_id'], ['عدد السجلات', 'recCount']]
+    : [['نوع السجل', 'kindLabel'], ['الكود', 'id'], ['التاريخ', 'date'], ['اسم المريض', 'p_name'],
+       ['محافظة المريض', 'p_gov'], ['ورم المريض', 'p_tumor'], ['نوع المريض', 'p_type'], ['حالة المريض', 'p_status']];
+  sheets.push({ name: 'القائمة', rows: [cols2.map(function(c){ return c[0]; })].concat(
+    r.rows.slice(0, 5000).map(function(row){
+      return cols2.map(function(c){
+        var f = qField(c[1]);
+        return f ? qVal(f, row) : (row[c[1]] === undefined || row[c[1]] === null ? '' : row[c[1]]);
+      });
+    })) });
+  downloadBlob(buildXlsx(sheets), 'registry-query-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  toast('تم تصدير نتيجة الاستعلام');
+}
+
+function qSaved(){
+  try { return JSON.parse(localStorage.getItem('pr_queries') || '[]'); } catch (e) { return []; }
+}
+
+function qSavedPanel(){
+  var list = qSaved();
+  var h = '<div class="card"><div class="stattitle">الاستعلامات المحفوظة</div>';
+  if (!list.length) h += '<p class="muted">لسه مفيش استعلامات محفوظة. اعمل استعلام واضغط «حفظ الاستعلام».</p>';
+  list.forEach(function(q, i){
+    h += '<div class="qrow" style="align-items:center">' +
+      '<span style="flex:1 1 auto;font-size:14px">' + esc(q.name) + '<br><span class="muted" style="font-size:12px">' +
+        esc((q.base === 'patient' ? 'المرضى' : 'السجلات') + ' · ' + (q.filters && q.filters.length ? q.filters.length + ' فلتر' : 'بدون فلتر') +
+            (q.g1 ? ' · ' + qLabel(q.g1) : '')) + '</span></span>' +
+      '<button class="ghost qload" data-i="' + i + '" style="margin:0;flex:0 0 80px">فتح</button>' +
+      '<button class="ghost qdel" data-i="' + i + '" style="margin:0;flex:0 0 60px">حذف</button>' +
+      '</div>';
+  });
+  h += '</div>';
+  var out = $('q_out');
+  out.innerHTML = h + out.innerHTML;
+  Array.prototype.forEach.call(out.querySelectorAll('.qload'), function(el){
+    el.onclick = function(){
+      var q = qSaved()[+el.getAttribute('data-i')];
+      if (!q) return;
+      QSTATE.base = q.base || 'patient'; QSTATE.filters = q.filters || [];
+      QSTATE.g1 = q.g1 || ''; QSTATE.g2 = q.g2 || ''; QSTATE.result = null;
+      renderQuery();
+    };
+  });
+  Array.prototype.forEach.call(out.querySelectorAll('.qdel'), function(el){
+    el.onclick = function(){
+      var i = +el.getAttribute('data-i');
+      var list2 = qSaved(); list2.splice(i, 1);
+      try { localStorage.setItem('pr_queries', JSON.stringify(list2)); } catch (e) {}
+      qSavedPanel();
+    };
+  });
+}
+
+/* --------------------------------------------------------------- helpers */
+function field(id, label, inputHtml){
+  return '<div class="field"><label>' + esc(label) + '</label>' + inputHtml +
+         '<div class="err" id="e_' + id + '"></div></div>';
+}
+function clearErrors(){ Array.prototype.forEach.call(document.querySelectorAll('.err'), function(e){ e.textContent = ''; }); }
+function showErrors(errs){
+  if (!errs) return;
+  var shown = false;
+  Object.keys(errs).forEach(function(k){
+    var e = $('e_' + k);
+    if (e) { e.textContent = errs[k]; shown = true; }
+  });
+  var first = document.querySelector('.err:not(:empty)');
+  if (first) first.scrollIntoView({ block: 'center' });
+  if (!shown) toast(Object.keys(errs).map(function(k){ return errs[k]; }).join(' · '), true);
+}
+
+/* ------------------------------------------------------------------ boot */
+function boot(){
+  $('app').innerHTML = '<div class="center pad"><span class="spin"></span>' +
+    '<div class="muted" id="bootMsg" style="margin-top:12px">بنجهّز التطبيق… أول فتحة بتاخد لحد دقيقة</div></div>';
+  setTimeout(function(){ var m=$('bootMsg'); if (m) m.textContent = 'لسه بيحمّل بيانات المرضى… سيب الشاشة مفتوحة'; }, 9000);
+  call('bootstrap', {}).then(function(d){
+    STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
+    STATE.counts = d.counts || {}; STATE.next = d.next || {};
+    try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next })); } catch (e) {}
+    renderHome();
+    updateQueueBadge();
+    syncQueue().then(function(){ if (dbStale(6)) syncAll(); });
+    refreshIndex();
+  }).catch(function(e){
+    if (e.code === 'AUTH') { renderGate(); return; }
+    if (e && e.code === 'NET') { offlineBoot(); return; }
+    handle(e);
+  });
+}
+
+/* no network at all: open the app on the device copy */
+function offlineBoot(){
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem('pr_boot') || 'null'); } catch (e) {}
+  if (cached) {
+    STATE.codes = cached.codes || {}; STATE.nationalities = cached.nationalities || [];
+    STATE.counts = cached.counts || {}; STATE.next = cached.next || {};
+  }
+  Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
+    if (!r[0].length && !cached) { renderGate(); return; }
+    if (!STATE.counts) STATE.counts = {};
+    if (r[0].length) STATE.counts['new code'] = r[0].length;
+    renderHome();
+    updateQueueBadge();
+  }).catch(function(){ renderGate(); });
+}
+
+/* the connection banner must appear and disappear with the connection itself,
+   not wait for the next screen redraw */
+function showNetWarn(){
+  if (document.getElementById('netwarn')) return;
+  var q = document.getElementById('q');            // only on the home screen
+  if (!q) return;
+  var box = document.createElement('div');
+  box.id = 'netwarn'; box.className = 'warnbox'; box.style.marginBottom = '12px';
+  box.textContent = 'مفيش نت: التطبيق شغال من النسخة اللي على الجهاز، وأي حاجة تسجلها هتترفع لوحدها أول ما النت يرجع.';
+  var card = q.closest('.card') || q.parentNode;
+  card.parentNode.insertBefore(box, card);
+}
+function hideNetWarn(){
+  var el = document.getElementById('netwarn');
+  if (el) el.parentNode.removeChild(el);
+}
+window.addEventListener('online', function(){
+  hideNetWarn();
+  toast('النت رجع، برفع اللي متسجل');
+  syncQueue();
+  var q = document.getElementById('q');
+  if (q) refreshIndex();
+});
+window.addEventListener('offline', function(){
+  showNetWarn();
+  toast('مفيش نت: الشغل هيتحفظ على الجهاز', true);
+});
+/* some environments change the connection without firing the event */
+setInterval(function(){
+  var el = document.getElementById('netwarn');
+  if (!online() && !el) showNetWarn();
+  else if (online() && el) hideNetWarn();
+}, 5000);
+
+(function start(){
+  call('status', {}).then(function(d){
+    if (d && d.needsSetup) { renderSetup(); return; }
+    if (STATE.token) { boot(); return; }
+    renderGate();
+  }).catch(function(){ STATE.token ? boot() : renderGate(); });
+})();
+
+/* ---- keep the page itself on the device so it opens with no internet ---- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !/script\.google\.com$/.test(location.hostname)) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>
