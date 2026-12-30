@@ -185,7 +185,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.0 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.1 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -673,10 +673,15 @@ function renderHome(){
 
   var q = $('q');
   var timer = null;
+  // coming back from a patient must not wipe the search the user was working in
+  if (STATE.lastQuery) {
+    q.value = STATE.lastQuery;
+    if (STATE.lastResults) renderResults(STATE.lastQuery, STATE.lastResults.d, STATE.lastResults.offlineMode);
+  }
   q.oninput = function(){
     clearTimeout(timer);
     var v = q.value.trim();
-    if (v.length < 2) { $('results').innerHTML = ''; return; }
+    if (v.length < 2) { $('results').innerHTML = ''; STATE.lastQuery = ''; STATE.lastResults = null; return; }
     timer = setTimeout(function(){ doSearch(v); }, 350);
   };
   q.onkeydown = function(e){ if (e.key === 'Enter') { clearTimeout(timer); doSearch(q.value.trim()); } };
@@ -690,10 +695,12 @@ function chipFor(p){
   return s ? '<span class="chip">' + esc(s) + '</span>' : '';
 }
 
-function doSearch(v){
+/* the result list is drawn from one place, so it can be drawn again when the user
+   comes back from a patient without searching a second time */
+function renderResults(v, d, offlineMode){
   var box = $('results');
-  box.innerHTML = '<div class="center pad"><span class="spin"></span></div>';
-  var done = function(d, offlineMode){
+  if (!box) return;
+  {
     if (!d.results.length) { box.innerHTML = '<div class="card center muted">لا توجد نتائج لـ «' + esc(v) + '»' + (offlineMode ? ' في الكاش الأوفلاين' : '') + '</div>'; return; }
     var note = d.results.length + ' نتيجة' +
       (d.total && d.total > d.results.length ? ' من ' + d.total + ' - أضف حرفين إذا لم تجده' : '');
@@ -708,6 +715,16 @@ function doSearch(v){
     Array.prototype.forEach.call(box.querySelectorAll('li'), function(li){
       li.onclick = function(){ openPatient(li.getAttribute('data-id')); };
     });
+  }
+}
+
+function doSearch(v){
+  var box = $('results');
+  box.innerHTML = '<div class="center pad"><span class="spin"></span></div>';
+  var done = function(d, offlineMode){
+    STATE.lastQuery = v;
+    STATE.lastResults = { d: d, offlineMode: !!offlineMode };
+    renderResults(v, d, offlineMode);
   };
   if (!online()) {
     localSearch(v).then(function(rows){
@@ -2687,11 +2704,14 @@ function renderMissing(){
     h += '<div class="card"><div class="stattitle">مرضى ناقصين (' + bad.length.toLocaleString('ar-EG') + ')</div>' +
       (bad.length ? bad.slice(0, 200).map(function(r){
         var miss = fields.filter(function(f){ return !String(r[f[0]] == null ? '' : r[f[0]]).trim(); }).map(function(f){ return f[1]; });
-        return '<div class="rec"><span class="id" dir="ltr">' + esc(r.patient_id) + '</span>' +
+        return '<div class="rec mrec" data-id="' + esc(r.patient_id) + '" style="cursor:pointer"><span class="id" dir="ltr">' + esc(r.patient_id) + '</span>' +
           '<span class="muted">' + esc(r.name || '') + ' · ناقص: ' + esc(miss.join(' · ')) + '</span></div>';
       }).join('') : '<p class="muted">كل الحقول مكتملة.</p>') +
       (bad.length > 200 ? '<p class="muted">يظهر أول ٢٠٠ — استخدم تصدير إكسل للباقي.</p>' : '') + '</div>';
     $('mbody').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('.mrec'), function(el){
+      el.onclick = function(){ openPatient(el.getAttribute('data-id')); };
+    });
   }).catch(handle);
 }
 
@@ -2774,7 +2794,9 @@ function renderPending(){
     var pending = (d && d.entries) || [];
     if (!pending.length) { box.innerHTML = '<p class="muted">لا يوجد ما ينتظر المراجعة.</p>'; return; }
     box.innerHTML = pending.map(function(r, i){
+      var flds = (r.fields || []).map(function(f){ return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('');
       return '<div class="rec"><div><b>' + esc(r.name || r.id) + '</b> · ' + esc(r.tab) + (r.by ? ' · ' + esc(r.by) : '') + (r.at ? ' · ' + esc(r.at) : '') + '</div>' +
+        (flds ? '<dl class="kv" style="margin:8px 0">' + flds + '</dl>' : '') +
         '<div class="row" style="margin-top:8px">' +
         '<button class="link" data-i="' + i + '" data-a="1">اعتماد</button>' +
         '<button class="link" data-i="' + i + '" data-a="0">رفض</button></div></div>';
@@ -2802,7 +2824,7 @@ function renderDeleted(){
     var KIND = { 'Surgery': 'عملية', 'Pathology': 'باثولوجي', 'chemotherapy': 'كيماوي', 'MDT': 'MDT' };
     box.innerHTML =
       (pats.length ? '<div class="stattitle">مرضى</div>' + pats.map(function(e, i){
-        return '<div class="rec"><div><b>' + esc(e.patient_id) + '</b> · حُذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
+        return '<div class="rec"><div><b>' + esc(e.patient_id) + '</b>' + (e.name ? ' · ' + esc(e.name) : '') + ' · حُذف ' + esc(e.deleted_at) + ' بواسطة ' + esc(e.by) + '</div>' +
           '<div class="row" style="margin-top:8px"><button class="link" data-p="' + i + '">استرجاع</button></div></div>';
       }).join('') : '') +
       (recs.length ? '<div class="stattitle" style="margin-top:14px">سجلات</div>' + recs.map(function(e, i){
