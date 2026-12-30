@@ -60,6 +60,7 @@
   .chip.warn{background:#fdece5;color:#8a2c0d;border:1px solid #f3c3ad}
   .chip.ok{background:#e6f4ee;color:#0c5c42;border:1px solid #bfe2d4}
   .chip.info{background:#eaf2fb;color:#123f66;border:1px solid #c8dcf2}
+  .ico{display:inline-block;vertical-align:-2px;margin-inline-end:5px}
   .primary-big{width:100%;font-size:18px;padding:16px;margin:0 0 10px;border-radius:14px}
   .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12px;
     color:var(--brand);margin-inline-start:6px;direction:ltr}
@@ -162,6 +163,24 @@
 
 <script>
 /* ------------------------------------------------------------------ icons */
+/* Inline SVG icons: they draw with the text colour on every device, where an
+   emoji can come out as an empty box on a machine with no emoji font. */
+function ico(name, size){
+  var px = size || 16;
+  var P = {
+    refresh: '<path d="M13.6 8a5.6 5.6 0 1 1-1.7-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.4 1.6v3.1h-3.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    gear: '<circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    stats: '<path d="M2.5 13.5V8M6.5 13.5V4.5M10.5 13.5V6.5M14 13.5V2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    search: '<circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 10.2 13.6 13.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    download: '<path d="M8 2v7.5M4.8 6.6 8 9.9l3.2-3.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 12.5v1.2h11v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    print: '<rect x="4" y="2.5" width="8" height="4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="6.5" width="12" height="5.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4.5" y="10.5" width="7" height="3" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    trash: '<path d="M3.5 4.5h9M6.5 4.5V2.8h3v1.7M4.6 4.5l.6 9h5.6l.6-9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    clock: '<circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+  };
+  return '<svg class="ico" width="' + px + '" height="' + px + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + (P[name] || '') + '</svg>';
+}
+
 var ICON = {
   surgery: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l7-7"/><path d="M13 11l6-6 3 3-6 6z"/><path d="M11 13l3 3"/></svg>',
   pathology: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16"/><path d="M8 21v-5a6 6 0 016-6h1"/><path d="M12 10V4h4"/><path d="M9 7h6"/></svg>',
@@ -196,7 +215,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.2 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.3 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -232,7 +251,7 @@ function updateQueueBadge(){
   if (!b) return;
   if (!n) { b.textContent = ''; b.className = 'hidden'; return; }
   b.className = 'chip warn';
-  b.textContent = (bad ? (bad + ' فشل · ') : '') + n + ' في الانتظار ⏳ — اضغط لإعادة المحاولة';
+  b.innerHTML = (bad ? (bad + ' فشل · ') : '') + n + ' في الانتظار ' + ico('clock') + ' — اضغط لإعادة المحاولة';
   b.onclick = function(){ retryQueue(); };
 }
 /* a failed entry stays on the device until the server actually saves it */
@@ -662,8 +681,8 @@ function renderHome(){
   var c = STATE.counts || {};
   $('app').innerHTML =
     '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
-      '<button class="link" id="sync" title="تحديث البيانات">⟳ تحديث</button>' +
-      '<button class="link" id="gear" title="الإعدادات">⚙︎ إعدادات</button></div>' +
+      '<button class="link" id="sync" title="تحديث البيانات">' + ico('refresh') + 'تحديث</button>' +
+      '<button class="link" id="gear" title="الإعدادات">' + ico('gear') + 'إعدادات</button></div>' +
     '<p class="sub">' + (c['new code']||0) + ' مريض · ' + (c['Surgery']||0) + ' عملية · ' +
       (c['Pathology']||0) + ' باثولوجي · ' + (c['chemotherapy']||0) + ' كيماوي · ' + (c['MDT']||0) + ' MDT</p>' +
     '<div id="qbadge" class="hidden"></div>' +
@@ -673,9 +692,9 @@ function renderHome(){
     '</div>' +
     (roleAtLeast('contributor') ? '<button id="newp" class="primary-big">+ مريض جديد</button>' : '') +
     '<div class="row" style="margin-bottom:14px">' +
-      '<button class="ghost" id="stats" style="margin:0">📊 إحصائيات</button>' +
-      '<button class="ghost" id="qry" style="margin:0">🔎 استعلام حر</button>' +
-      '<button class="ghost" id="xlsx" style="margin:0">⤓ تصدير إكسل</button>' +
+      '<button class="ghost" id="stats" style="margin:0">' + ico('stats') + 'إحصائيات</button>' +
+      '<button class="ghost" id="qry" style="margin:0">' + ico('search') + 'استعلام حر</button>' +
+      '<button class="ghost" id="xlsx" style="margin:0">' + ico('download') + 'تصدير إكسل</button>' +
     '</div>' +
     '<div id="results"></div>' +
     (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
@@ -691,11 +710,11 @@ function renderHome(){
     syncQueue().then(function(){
       return syncAll(function(i, n, tab){ var e = $('sync'); if (e) e.textContent = i + '/' + n; });
     }).then(function(){
-      b.disabled = false; b.textContent = '⟳';
+      b.disabled = false; b.innerHTML = ico('refresh') + 'تحديث';
       var n = (STATE.counts && STATE.counts['new code']) || '';
       toast('تم التحديث' + (n ? ' · ' + n + ' مريض' : ''));
     }).catch(function(){
-      b.disabled = false; b.textContent = '⟳';
+      b.disabled = false; b.innerHTML = ico('refresh') + 'تحديث';
       toast('توقف التحديث، حاول مرة أخرى', true);
     });
   };
@@ -822,8 +841,8 @@ function openLocal(id){
 function renderPatient(){
   var p = STATE.patient, r = STATE.records || {surgery:[],pathology:[],chemo:[],mdt:[]};
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
-    '<button class="link" id="pprint" title="طباعة أو حفظ PDF">🖨 طباعة</button>' +
-    (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">🗑</button>' : '') +
+    '<button class="link" id="pprint" title="طباعة أو حفظ PDF">' + ico('print') + 'طباعة</button>' +
+    (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">' + ico('trash') + '</button>' : '') +
     (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
     '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
@@ -913,7 +932,7 @@ function section(title, items, kind){
          ' data-tumor="' + esc(it.tumor || '') + '" data-type="' + esc(it.type || '') + '" data-lab="' + esc(it.lab || '') + '">' +
          '<span class="id" dir="ltr">' + esc(it.id) + '</span><span class="muted">' + esc(extra) + '</span>' +
          (roleAtLeast('editor') ? '<button class="link delrec" data-kind="' + kind + '" data-id="' + esc(it.id) +
-            '" title="حذف هذا السجل (يمكن استرجاعه)" style="margin-inline-start:auto">🗑</button>' : '') + '</div>';
+            '" title="حذف هذا السجل (يمكن استرجاعه)" style="margin-inline-start:auto">' + ico('trash') + '</button>' : '') + '</div>';
   });
   return h + '</div>';
 }
@@ -1397,8 +1416,8 @@ function statCard(title, big, note, chart, extra){
 }
 function renderStats(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إحصائيات</div>' +
-    '<button class="link" id="sp" title="طباعة أو حفظ PDF">🖨</button>' +
-    '<button class="link" id="sx" title="تصدير إكسل">⤓</button></div>' +
+    '<button class="link" id="sp" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
+    '<button class="link" id="sx" title="تصدير إكسل">' + ico('download') + '</button></div>' +
     '<div id="statsbody"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = renderHome;
   $('sx').onclick = function(){ exportStats(); };
@@ -1449,7 +1468,7 @@ function renderStats(){
       '', svgTable(d.crossNatTumor.map(function(r){ return { label: r.label, values: pairs(d.tumor, 6).map(function(t){ return r.cells[t[0]] || 0; }) }; }), ['الجنسية'].concat(pairs(d.tumor, 6).map(function(t){ return t[0]; }))));
     body += statCard('توفيق: عدد السجلات × نوع الورم', null, 'هل المرضى المتكررون لهم نوع معين؟',
       '', svgTable(d.crossFreqTumor.map(function(r){ return { label: r.label, values: ['بدون سجلات','سجل واحد','سجلان','٣ سجلات أو أكثر'].map(function(c){ return r.cells[c] || 0; }) }; }), ['الورم','بدون','١','٢','٣+']));
-    body += '<p class="muted center" style="font-size:12px">الإحصائيات محسوبة من النسخة المحفوظة على الجهاز. حدّثها من زر ⟳ في الشاشة الرئيسية.</p>';
+    body += '<p class="muted center" style="font-size:12px">الإحصائيات محسوبة من النسخة المحفوظة على الجهاز. حدّثها من زر «تحديث» في الشاشة الرئيسية.</p>';
     $('statsbody').innerHTML = body;
   }).catch(function(e){ $('statsbody').innerHTML = '<div class="card center muted">مشكلة في قراءة البيانات</div>'; });
 }
@@ -1958,7 +1977,7 @@ function renderSettings(){
     var pending = readQueue().length;
     if (pending) {
       // signing out wipes the device copy; anything not uploaded would be lost
-      toast('فيه ' + pending + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط ⟳ لرفعها قبل الخروج', true);
+      toast('فيه ' + pending + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط «تحديث» لرفعها قبل الخروج', true);
       return;
     }
     if (!confirm('الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟')) return;
@@ -2141,9 +2160,9 @@ function qValueOpts(fieldKey){
 function renderQuery(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
-    '<button class="link" id="qprint" title="طباعة أو حفظ PDF">🖨</button>' +
-    (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">🔒</button>' : '') +
-    '<button class="link" id="qx" title="تصدير النتيجة">⤓</button></div>' +
+    '<button class="link" id="qprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
+    (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">' + ico('lock') + '</button>' : '') +
+    '<button class="link" id="qx" title="تصدير النتيجة">' + ico('download') + '</button></div>' +
     '<div class="card">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
         '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +
@@ -2505,7 +2524,7 @@ var GUIDE = [
     'إدخالات المساهم تظهر في ⚙︎ ← «بانتظار المراجعة» حتى تعتمدها أو ترفضها.'
   ]},
   { t: 'الحذف والاسترجاع', b: [
-    'حذف مريض: من شاشة المريض زر 🗑 (للمدير) — يظهر تأكيد فيه الاسم ورقم الملف وعدد السجلات، وبعد التأكيد المريض وسجلاته ينتقلون إلى تبويب «_deleted» مع وقت الحذف ومن حذف ونسخة كاملة من كل صف. لا يوجد مسح نهائي.',
+    'حذف مريض: من شاشة المريض زر الحذف (للمدير) — يظهر تأكيد فيه الاسم ورقم الملف وعدد السجلات، وبعد التأكيد المريض وسجلاته ينتقلون إلى تبويب «_deleted» مع وقت الحذف ومن حذف ونسخة كاملة من كل صف. لا يوجد مسح نهائي.',
     'الاسترجاع: ⚙︎ ← «المحذوفون» ← «استرجاع»، ويعود المريض وسجلاته إلى تبويباتهم كما كانوا.',
     'حذف مجموعة: من الاستعلام الحر — نزّل النتيجة بالأسماء والعدد، وراجعها، ثم احذفهم جميعًا بالطريقة نفسها (حذف ناعم + استرجاع جماعي).',
     'كل عملية حذف أو استرجاع تُسجَّل في «_log» بالتاريخ والوقت والمستخدم.'
@@ -2518,9 +2537,9 @@ var GUIDE = [
     'المرفقات تحتاج إنترنت، ولا تُنزَّل الصور والملفات على الجهاز مع النسخة المحلية.'
   ]},
   { t: 'الطباعة وحفظ PDF', b: [
-    'شاشة الإحصائيات: زر 🖨 يطبع الشاشة على A4 (كروت وجداول ورسوم)، ومن حوار الطباعة تختار «حفظ كـ PDF».',
-    'ملف المريض: زر 🖨 في شاشة المريض يطبع بياناته وكل سجلاته مرتبة.',
-    'نتيجة الاستعلام الحر: زر 🖨 يطبع بيان فيه الفلاتر المستخدمة والعدد والتاريخ والقائمة.',
+    'شاشة الإحصائيات: زر الطباعة يطبع الشاشة على A4 (كروت وجداول ورسوم)، ومن حوار الطباعة تختار «حفظ كـ PDF».',
+    'ملف المريض: زر الطباعة في شاشة المريض يطبع بياناته وكل سجلاته مرتبة.',
+    'نتيجة الاستعلام الحر: زر الطباعة يطبع بيان فيه الفلاتر المستخدمة والعدد والتاريخ والقائمة.',
     'لا تظهر الأزرار والأشرطة في الطباعة، ولا تنقسم البطاقات على صفحتين.',
     'على المتصفح لا يوجد PDF من غير حوار الطباعة — هذا قيد المتصفح نفسه، وتختار «حفظ باسم PDF» من الحوار.'
   ]},
@@ -2557,8 +2576,8 @@ var GUIDE = [
   { t: 'الإحصائيات', b: [
     'زر «إحصائيات» يفتح بطاقات: الإجمالي، التسجيل لكل سنة وشهر، الأعمار، نوع الورم، النوع، الجنسية، المحافظة، تصنيف المرض، الحالة، السجلات، التردد، وأكثر المرضى، مع جداول توفيق.',
     'كل بطاقة تذكر تغطية بياناتها بصراحة («مسجل عند ٤٣٤٩ من ١٣٨٢٣»).',
-    '⤓ يصدّر الإحصائيات لملف إكسل، و🖨 يطبع الشاشة أو يحفظها PDF.',
-    'الأرقام محسوبة من النسخة الموجودة على الجهاز، فاضغط ⟳ أولًا إذا كنت تريد أحدث البيانات.'
+    'زر التنزيل يصدّر الإحصائيات لملف إكسل، وزر الطباعة يطبع الشاشة أو يحفظها PDF.',
+    'الأرقام محسوبة من النسخة الموجودة على الجهاز، فاضغط «تحديث» أولًا إذا كنت تريد أحدث البيانات.'
   ]},
   { t: 'الاستعلام الحر', b: [
     'زر «استعلام حر» يجيب عن أي سؤال دون برمجة: «البيانات» (المرضى أو السجلات) + فلاتر + تجميع.',
