@@ -184,7 +184,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.2 - إصلاحات أمنية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.3 - إصلاحات أمنية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -341,7 +341,18 @@ var LDB = (function(){
       });
     });
   }
-  return { open: open, putMany: putMany, all: all, get: get };
+  function clearAll(){
+    return open().then(function(db){
+      return new Promise(function(res, rej){
+        var t = db.transaction(['patients', 'records'], 'readwrite');
+        t.objectStore('patients').clear();
+        t.objectStore('records').clear();
+        t.oncomplete = function(){ res(true); };
+        t.onerror = function(){ rej(t.error); };
+      });
+    });
+  }
+  return { open: open, putMany: putMany, all: all, get: get, clearAll: clearAll };
 })();
 
 var TAB_OF = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'chemotherapy', mdt: 'MDT' };
@@ -393,6 +404,9 @@ var SYNC_TABS = ['new code', 'Surgery', 'Pathology', 'chemotherapy', 'MDT'];
 function syncAll(onStep){
   if (!online()) return Promise.resolve(false);
   var i = 0;
+  // a full pull replaces the device copy, so patients deleted on the server
+  // disappear from the device too (nothing is left behind to read)
+  return LDB.clearAll().catch(function(){}).then(function(){
   return SYNC_TABS.reduce(function(p, tab){
     return p.then(function(){
       i++;
@@ -406,6 +420,7 @@ function syncAll(onStep){
   }, Promise.resolve()).then(function(){
     localStorage.setItem('pr_db_at', new Date().toISOString());
     return true;
+  });
   });
 }
 function dbAge(){
@@ -1806,8 +1821,17 @@ function renderSettings(){
       .catch(function(e){ toast(e.message || 'مشكلة', true); });
   };
   $('out').onclick = function(){
+    var pending = readQueue().length;
+    var msg = pending
+      ? 'فيه ' + pending + ' سجل لم يُرفع بعد. الخروج سيمسح نسخة الجهاز، وهذه السجلات لن تُرفع. هل تريد الخروج؟'
+      : 'الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟';
+    if (!confirm(msg)) return;
     call('logout', {}).catch(function(){});
-    STATE.token = ''; localStorage.removeItem(TOKEN_KEY); renderGate();
+    STATE.token = ''; STATE.user = ''; STATE.role = '';
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
+    localStorage.removeItem('pr_queue'); localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
+    localStorage.removeItem('pr_db_at');
+    LDB.clearAll().catch(function(){}).then(function(){ renderGate(); }, function(){ renderGate(); });
   };
 }
 
