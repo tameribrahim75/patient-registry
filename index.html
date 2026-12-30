@@ -185,7 +185,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.6 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.7 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1103,6 +1103,14 @@ var STATS = { patients: [], records: [], ready: false };
 function statsLoad(){
   return Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
     STATS.patients = r[0] || []; STATS.records = r[1] || []; STATS.ready = true;
+    // chemotherapy and MDT rows are stored against the short number while every
+    // other row uses the file number: without this mapping the repeat rate, the
+    // top-ten table and the records-by-tumour table all ignored both of them
+    var byShort = {};
+    STATS.patients.forEach(function(p){ if (p.short_no) byShort[String(p.short_no)] = p.patient_id; });
+    STATS.records.forEach(function(rec){
+      if (rec && rec.by_short && byShort[String(rec.patient_id)]) rec.patient_id = byShort[String(rec.patient_id)];
+    });
     return STATS;
   });
 }
@@ -1995,6 +2003,14 @@ function qMatch(row, filters){
     if (op === 'notempty') { if (v === '') return false; continue; }
     if (op === 'contains') { if (normAr(v).indexOf(normAr(want)) === -1) return false; continue; }
     if (op === 'gt' || op === 'lt') {
+      // parseFloat('2024-06-01') is 2024: a date compared as a number only
+      // compares the year, so ISO date and month fields compare as text
+      var isDate = /^\d{4}-\d{2}(-\d{2})?$/.test(v) && /^\d{4}-\d{2}(-\d{2})?$/.test(want);
+      if (isDate) {
+        var c = String(v).localeCompare(String(want));
+        if (op === 'gt' ? c <= 0 : c >= 0) return false;
+        continue;
+      }
       var a = parseFloat(v), b = parseFloat(want);
       if (isNaN(a) || isNaN(b)) return false;
       if (op === 'gt' ? a <= b : a >= b) return false;
@@ -2287,6 +2303,15 @@ function exportDeid(){
     toast('تعذّر توليد أكواد البحث: ' + ((e && e.message) || '') + ' — لم يُصدَّر شيء', true);
   });
 }
+/* A filter on a name or a file number would put the identity of every row into
+   the «de-identified» file itself, so only the shape of the query is written. */
+function deidFilterText(){
+  var ID_FIELDS = { name: 1, patient_id: 1, short_no: 1, p_name: 1, p_id: 1 };
+  var risky = QSTATE.filters.some(function(fl){ return ID_FIELDS[fl.field]; });
+  if (risky) return 'محجوبة: الاستعلام فيه فلتر على حقل معرِّف (الاسم أو رقم الملف)';
+  return qFilterText();
+}
+
 function writeDeid(r, rows, codes){
   var out = [];
   var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
@@ -2312,7 +2337,7 @@ function writeDeid(r, rows, codes){
     { name: 'منزوع الهوية', rows: [
       ['سجل المرضى — نسخة بحثية منزوعة الهوية'],
       ['المرجع', 'بدون اسم وبدون رقم ملف؛ كل مريض له كود بحث ثابت'],
-      ['الفلاتر', qFilterText()],
+      ['الفلاتر', deidFilterText()],
       ['عدد الصفوف', out.length],
       ['التاريخ', new Date().toISOString().slice(0, 10)]
     ] },
