@@ -184,7 +184,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.6.3 - إصلاحات أمنية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.6.4 - إصلاحات أمنية - 30 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -2218,21 +2218,35 @@ function qExport(){
 
 
 /* ---- de-identified export (Editor and above) ----------------------------- */
-function researchCode(pid){
-  var h = 5381, str = String(pid || '');
-  for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
-  return 'R-' + ('00000' + (h % 100000)).slice(-5);
-}
+/* Research codes come from the server: an HMAC with a secret that never leaves
+   the script, so a code cannot be turned back into a file number by trying them
+   all. The old local hash is kept only as a fallback name for nothing: if the
+   server cannot answer, the export stops instead of writing a reversible code. */
 function exportDeid(){
   var r = QSTATE.result;
   if (!r) { toast('احسب الاستعلام الأول', true); return; }
   var rows = (r.rows || []);
+  var ids = rows.slice(0, 5000).map(function(row){
+    var isPat = r.base === 'patient';
+    return String(isPat ? row.patient_id : (row.patient_id || row.p_id || ''));
+  });
+  call('deidCodes', { ids: ids }).then(function(d){
+    var codes = (d && d.codes) || {};
+    if (!ids.length) { writeDeid(r, rows, codes); return; }
+    if (!Object.keys(codes).length) { toast('تعذّر توليد أكواد البحث من السيرفر — لم يُصدَّر شيء', true); return; }
+    writeDeid(r, rows, codes);
+  }, function(e){
+    toast('تعذّر توليد أكواد البحث: ' + ((e && e.message) || '') + ' — لم يُصدَّر شيء', true);
+  });
+}
+function writeDeid(r, rows, codes){
   var out = [];
   var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
   rows.slice(0, 5000).forEach(function(row){
     var isPat = r.base === 'patient';
     var pid = isPat ? row.patient_id : (row.patient_id || row.p_id || '');
-    var code = researchCode(pid || (row.name || '') + (row.age || ''));
+    var code = codes[String(pid)] || '';
+    if (!code) return;                       // never fall back to a reversible code
     out.push([
       code,
       isPat ? row.age : (row.p_age || row.age || ''),
