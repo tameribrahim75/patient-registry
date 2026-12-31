@@ -152,14 +152,18 @@
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
   .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
-  .orghome{display:flex;align-items:center;gap:8px;margin:-2px 0 8px}
-  .orghome img{height:26px;max-width:96px;object-fit:contain}
-  .orghome span{font-size:13px;color:var(--muted)}
+  .orghome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    margin:0 0 10px;text-align:center}
+  .orghome img{height:40px;max-width:168px;object-fit:contain}
+  .orghome span{font-size:13.5px;color:var(--muted)}
   /* the organisation's mark at the top of every screen: tapping it goes home */
-  .orgchip{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0 8px;user-select:none}
-  .orgchip img{height:28px;max-width:104px;object-fit:contain}
-  .orgchip span{font-size:13px;color:var(--muted)}
+  .orgchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    cursor:pointer;padding:4px 0 12px;user-select:none;text-align:center}
+  .orgchip img{height:40px;max-width:168px;object-fit:contain}
+  .orgchip span{font-size:13.5px;color:var(--muted)}
   .orgchip:active{opacity:.6}
+  /* on the query screen the mark sits in the middle of the page, like a letterhead */
+
   .badge{display:inline-block;align-self:center;flex:0 0 auto;font-size:11.5px;padding:1px 8px;border-radius:999px;
     border:1px solid var(--line);color:var(--muted);background:var(--chip);margin-inline-start:6px;white-space:nowrap}
   .badge.pend{color:#8a4b00;background:#fdf1de;border-color:#f0d8ae}
@@ -434,7 +438,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.13.1';
+var VERSION = '1.13.2';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
