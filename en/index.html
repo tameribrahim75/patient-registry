@@ -137,6 +137,18 @@
   .hint{font-size:12.5px;color:var(--muted);margin:5px 0 0;line-height:1.45}
   .field .err:empty{display:none}
   .field .err{margin-top:5px}
+  /* the opening screen: the organisation's mark in the middle while the app loads,
+     and Thraksat's own mark at the very bottom of the page */
+  .splash{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:24px;transition:opacity .28s ease}
+  .splash.off{opacity:0}
+  .splashMid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+  .splashLogo{max-width:76%;max-height:32vh;object-fit:contain}
+  .splashName{font-size:18px;font-weight:600;color:var(--muted-strong)}
+  .splashMsg{font-size:14px;color:var(--muted);line-height:1.8;max-width:300px}
+  .splashFoot{text-align:center;padding-bottom:6px}
+  .splashFoot img{height:30px;display:block;margin:0 auto 6px}
+  .splashFoot span{font-size:12px;color:var(--muted)}
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
   .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
@@ -295,6 +307,7 @@ function applyIdentity(idn){
   if (i.accent) root.setProperty('--accent', i.accent); else root.removeProperty('--accent');
   var mt = document.querySelector('meta[name=theme-color]');
   if (mt) mt.setAttribute('content', i.primary || '#0f5c8c');
+  if (document.getElementById('splash')) splashShow();   // the logo lands as soon as it is known
 }
 /* A way home from anywhere: the organisation's own mark sits at the top of every
    screen, and tapping it returns to the main screen. The home screen already shows
@@ -421,7 +434,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var BUILD = 'Version 1.12.0 - the centre\'s identity and its logo - 31 December 2026';
+var BUILD = 'Version 1.13.0 - an opening screen with the centre\'s logo - 31 December 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1123,8 +1136,7 @@ function renderGate(msg){
     if (n) { sessionStorage.removeItem('pr_notice'); msg = n; }
   } catch (e) {}
   $('app').innerHTML =
-    '<div style="height:10vh"></div>' +
-    '<div class="orgbrand">' + orgBrandHtml() + '</div>' +
+    '<div style="height:9vh"></div>' +
     '<h1 class="center">Patient Registry</h1>' +
     '<p class="sub center">Enter the access code</p>' +
     '<p class="center" style="margin:-6px 0 12px"><a class="link" id="lang" href="../" hreflang="ar" style="font-size:14px">العربية</a></p>' +
@@ -2641,7 +2653,7 @@ function logoSlotsHtml(){
     var src = logos[i] || '';
     // the picture in its place is the button: one tap on the logo swaps it
     h += '<div class="logoSlot">' +
-      (src ? '<img src="' + src + '" alt="" data-pick="' + i + '" title="اضغط الشعار لتغييره">'
+      (src ? '<img src="' + src + '" alt="" data-pick="' + i + '" title="' + 'tap the logo to replace it' + '">'
            : '<button class="link" data-pick="' + i + '" style="padding:14px 8px">' + 'Logo ' + (i + 1) + '</button>') +
       '<button class="link" data-pick="' + i + '" style="padding:2px 4px">' + (src ? 'Change' : 'Choose') + '</button>' +
       (src ? '<button class="link" data-del="' + i + '" style="padding:2px 4px;color:var(--warn)">Remove</button>' : '') +
@@ -4121,11 +4133,8 @@ function firstRunOnThisDevice(){
 }
 function boot(){
   var first = firstRunOnThisDevice();
-  $('app').innerHTML = '<div class="center pad"><span class="spin"></span>' +
-    '<div class="muted" id="bootMsg" style="margin-top:12px">' +
-      (first ? 'First run — preparing the app… this can take up to a minute'
-             : 'Preparing the app…') +
-    '</div></div>';
+  splashShow(first ? 'First run — preparing the app… this can take up to a minute'
+                   : 'Preparing the app…');
   setTimeout(function(){
     var m = $('bootMsg');
     if (m) m.textContent = (first ? 'First run — ' : '') + 'جارِ تحميل بيانات المرضى… اترك الشاشة مفتوحة';
@@ -4141,10 +4150,12 @@ function boot(){
     recoverUnsaved();          // anything left from a full device goes back in the queue
     syncQueue().then(function(){ if (dbStale(6)) syncAll(); });
     refreshIndex();
+    splashHide();
   }).catch(function(e){
-    if (e.code === 'AUTH' || e.code === 'SUSPENDED') return;   // call() decides, not boot
+    if (e.code === 'AUTH' || e.code === 'SUSPENDED') { splashHide(); return; }   // call() decides, not boot
     if (e && e.code === 'NET') { offlineBoot(); return; }
     handle(e);
+    splashHide();
   });
 }
 
@@ -4158,14 +4169,53 @@ function offlineBoot(){
     STATE.shared_code = cached.shared_code !== false;
   }
   Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
-    if (!r[0].length && !cached) { renderGate(); return; }
+    if (!r[0].length && !cached) { renderGate(); splashHide(); return; }
     if (!STATE.counts) STATE.counts = {};
     if (r[0].length) STATE.counts['new code'] = r[0].length;
     renderHome();
     updateQueueBadge();
-  }).catch(function(){ renderGate(); });
+    splashHide();
+  }).catch(function(){ renderGate(); splashHide(); });
 }
 
+/* ---- the opening screen ------------------------------------------------- */
+var SPLASH_AT = 0;
+function splashLogoSrc(){
+  var l = orgLogos();
+  return l.length ? l[0] : './logo-org.png';   // the shipped copy paints before the server answers
+}
+function splashShow(msg){
+  var s = $('splash');
+  if (!s) {
+    s = el('<div class="splash" id="splash">' +
+      '<div class="splashMid">' +
+        '<img class="splashLogo" id="splashLogo" alt="" onerror="this.style.display=\'none\'">' +
+        '<div class="splashName" id="splashName"></div>' +
+        '<div class="splashMsg" id="bootMsg"></div>' +
+        '<span class="spin"></span>' +
+      '</div>' +
+      '<div class="splashFoot"><img src="' + LOGO_B64 + '" alt="Thraksat"><span>Created by Thraksat</span></div>' +
+    '</div>');
+    document.body.appendChild(s);
+    SPLASH_AT = Date.now();
+  }
+  var i = STATE.identity || {}, logos = orgLogos();
+  var lg = $('splashLogo'), nm = $('splashName');
+  if (lg) { lg.style.display = ''; lg.src = splashLogoSrc(); }
+  if (nm) nm.textContent = logos.length ? '' : (i.org_name || '');
+  if (msg) { var m = $('bootMsg'); if (m) m.textContent = msg; }
+}
+function splashHide(){
+  var s = $('splash');
+  if (!s) return;
+  var wait = Math.max(0, 900 - (Date.now() - SPLASH_AT));   // never a flash of a screen
+  setTimeout(function(){
+    var x = $('splash');
+    if (!x) return;
+    x.className = 'splash off';
+    setTimeout(function(){ if (x && x.parentNode) x.parentNode.removeChild(x); }, 320);
+  }, wait);
+}
 /* the connection banner must appear and disappear with the connection itself,
    not wait for the next screen redraw */
 function showNetWarn(){
@@ -4206,15 +4256,16 @@ setInterval(function(){
 }, 5000);
 
 (function start(){
+  splashShow('Preparing the app…');     // the opening screen paints before anything else
   var bf = document.getElementById('brandfoot');
   if (bf) bf.innerHTML = brandFooter();
-  loadIdentity();                       // branding first: the login screen shows it
+  loadIdentity();                       // branding first: the identity fills the opening screen
   installBrandHome();                   // and a way home from every screen
   call('status', {}).then(function(d){
-    if (d && d.needsSetup) { renderSetup(); return; }
+    if (d && d.needsSetup) { renderSetup(); splashHide(); return; }
     if (STATE.token) { boot(); return; }
-    renderGate();
-  }).catch(function(){ STATE.token ? boot() : renderGate(); });
+    renderGate(); splashHide();
+  }).catch(function(){ if (STATE.token) boot(); else { renderGate(); splashHide(); } });
 })();
 
 /* ---- keep the page itself on the device so it opens with no internet ---- */
