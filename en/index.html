@@ -444,7 +444,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.15.0';
+var VERSION = '1.15.1';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -609,8 +609,8 @@ function renderQueue(){
   STATE.queueEditId = null;
   var q = readQueue();
   var h = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Not uploaded yet</div>' +
-    '<button class="link" id="qexport">' + ico('download') + 'تصدير</button>' +
-    '<button class="link" id="qprint2" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>';
+    '<button class="link" id="qexport">' + ico('download') + 'Export</button>\'' +
+    '<button class="link" id="qprint2" title="Print or save as PDF">' + ico('print') + '</button></div>';
   if (!q.length) {
     h += '<div class="card center muted">Nothing is pending: everything recorded has reached the registry.</div>';
   } else {
@@ -1839,7 +1839,7 @@ function renderRecordForm(kind, editing){
         return String(x.state || '').toLowerCase() !== 'rejected';
       });
       if (have.length) {
-        var seen = have.map(function(x){ return 'صف ' + (x.row || '?') + ' · ' + (x.id || ''); }).join('\n');
+        var seen = have.map(function(x){ return 'row ' + (x.row || '?') + ' · ' + (x.id || ''); }).join('\n');
         alert('The patient already has a ' + titles[kind] + ' already:\\n\\n' + seen +
               '\\n\\nA patient is registered once with a unique number — no visits and no cycles, so a second record is not possible.\\nOpen the existing record and edit it.');
         return;
@@ -1851,7 +1851,7 @@ function renderRecordForm(kind, editing){
     saveOrQueue(act, data, function(d){
       if (d.queued) { if (d.reason !== 'AUTH') toast('No internet: the record is saved on the device and uploaded automatically'); renderPatient(); return; }
       if (d.dup) {                       // the device copy was behind the sheet
-        var list = (d.existing || []).map(function(x){ return 'صف ' + x.row + (x.id ? ' · ' + x.id : ''); }).join('\n');
+        var list = (d.existing || []).map(function(x){ return 'row ' + x.row + (x.id ? ' · ' + x.id : ''); }).join('\n');
         alert('The registry already has a ' + titles[kind] + ' for this patient already:\\n\\n' + list +
               '\\n\\nNo visits and no cycles: a patient is registered once. Nothing was added.');
         var sb0 = $('save'); if (sb0) sb0.disabled = false; return;
@@ -1874,9 +1874,9 @@ function renderRecordForm(kind, editing){
    the name that was already typed. */
 function renderSumList(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Cases with no file number</div>' +
-    '<button class="link" id="sprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
+    '<button class="link" id="sprint" title="Print or save as PDF">' + ico('print') + '</button>' +
     '<button class="link" id="snew">+ New</button></div>' +
-    '<div class="card noprint"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="ابحث بالاسم" autocomplete="off"></div></div>' +
+    '<div class="card noprint"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="Search by name" autocomplete="off"></div></div>' +
     '<div id="slist"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
   if ($('sprint')) $('sprint').onclick = printScreen;
@@ -2797,7 +2797,7 @@ function renderSettings(){
       field('org', 'Organisation name', '<input id="f_org" maxlength="120" placeholder="e.g. Al Amal Specialist Hospital">') +
       '<div class="field"><label>Logos (up to 3 — the first is the main one)</label>' +
         '<div class="logoGrid" id="logoGrid"></div>' +
-        '<p class="hint">اضغط على الشعار نفسه لتغييره. PNG أو JPG أو WebP، العرض المفضل من ٦٠٠ إلى ١٢٠٠ بكسل (الحد الأدنى ٢٤٠ والأقصى ٢٤٠٠)، وتُصغَّر الصورة على الجهاز إلى ٧٢٠ بكسل قبل الحفظ.</p></div>' +
+        '<p class="hint">Tap the logo itself to change it. PNG, JPG or WebP; preferred width 600 to 1200 px (minimum 240, maximum 2400); the picture is scaled on the device to 720 px before saving.</p></div>' +
       '<div class="field"><label>Colours</label>' +
         '<div class="swatches">' +
           '<div class="swatchCol"><label>Primary</label><input type="color" id="c_pri"></div>' +
@@ -3728,7 +3728,7 @@ var GUIDE = [
   ]},
   { t: 'Register a new patient', b: [
     'From the home screen: «+ New patient».',
-    'الاسم بالكامل (اسمين على الأقل) والسن (٠–١٢٠) مطلوبين. الجنسية والمحافظة/المنطقة ونوع الورم والنوع وتصنيف المرض والحالة قوائم اختيار.',
+    'Full name (at least two names) and age (0–120) are required. Nationality, governorate/region, tumour, type, disease classification and status are pick lists.',
     'The file number and short number are automatic if you leave them empty. If you enter a number that already exists, the save is refused with «The file number already exists» or «The short number already exists».',
     'After «Save» the line «Saved · file number» appears and the patient file opens at once.'
   ]},
@@ -3947,9 +3947,9 @@ function renderMissing(){
 /* ---- users, pending queue, deleted -------------------------------------- */
 
 function renderUsers(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المستخدمون</div>' +
-    '<button class="link" id="uprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
-    '<div class="card noprint"><h2 style="margin-top:0">إضافة مستخدم</h2>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Users</div>' +
+    '<button class="link" id="uprint" title="Print or save as PDF">' + ico('print') + '</button></div>' +
+    '<div class="card noprint"><h2 style="margin-top:0">Add a user</h2>' +
       field('uname', 'Name', '<input id="f_uname" placeholder="e.g. Dr. Sara">') +
       field('urole', 'Role', '<select id="f_urole">' +
         '<option value="editor">Editor — reviews and edits all records and exports de-identified copies</option>' +
@@ -4043,8 +4043,8 @@ function loadUsers(){
 }
 
 function renderPending(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">بانتظار المراجعة</div>' +
-    '<button class="link" id="pprintl" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Awaiting review</div>' +
+    '<button class="link" id="pprintl" title="Print or save as PDF">' + ico('print') + '</button></div>' +
     '<div class="card"><div id="plist"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
   if ($('pprintl')) $('pprintl').onclick = printScreen;
@@ -4077,8 +4077,8 @@ function renderPending(){
 }
 
 function renderDeleted(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المحذوفون</div>' +
-    '<button class="link" id="dprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Deleted</div>' +
+    '<button class="link" id="dprint" title="Print or save as PDF">' + ico('print') + '</button></div>' +
     '<div class="card"><div id="dlist"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
   if ($('dprint')) $('dprint').onclick = printScreen;
@@ -4122,9 +4122,9 @@ function renderGuide(){
   // the guide describes the whole app, including the administrator's own screens:
   // it is his, and the route is closed here as well as on the home screen
   if (!roleAtLeast('administrator')) { renderHome(); return; }
-  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">دليل الاستخدام</div>' +
-    '<button class="link" id="gshare" title="مشاركة الدليل">' + ico('share') + 'Share</button>' +
-    '<button class="link" id="gprint" title="طباعة">' + ico('print') + 'Print/PDF</button></div>';
+  var h = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">User guide</div>' +
+    '<button class="link" id="gshare" title="Share the guide">' + ico('share') + 'Share</button>' +
+    '<button class="link" id="gprint" title="Print">' + ico('print') + 'Print/PDF</button></div>';
   h += '<p class="sub">How to use it — written from the app\'s own behaviour.</p>';
   GUIDE.forEach(function(sec, i){
     h += '<div class="card"><div class="stattitle">' + (i + 1) + '. ' + esc(sec.t) + '</div><ul class="glist">' +
