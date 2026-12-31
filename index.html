@@ -103,6 +103,7 @@
   .icobtn:hover{background:#eef2f7;color:var(--brand)}
   .icobtn:active{opacity:.65}
   .icobtn svg{display:block}
+  .icobtn .icoword{font-size:12.5px}
   /* the two secondary actions share one row and one width */
   .actgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
   .actgrid .ghost{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;width:100%}
@@ -483,7 +484,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.19.0';
+var VERSION = '1.19.1';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -1162,6 +1163,20 @@ function bindSaveKeys(saveId){
 /* Printing is the one moment the user decides what the paper looks like: his own
    colours, or plain black on white. The choice is remembered per device, and the
    default is plain - ink is his money. */
+/* The system print dialog must open from the tap itself. It used to be called
+   80 ms later, outside the tap, and phones quietly drop a print that arrives that
+   way — the button looked dead. It is called inside the handler now. */
+function doPrint(){
+  var pdf = false;
+  try { pdf = !!document.body.classList.contains('pdfsave'); } catch (e) {}
+  try {
+    if (!window.print) throw new Error('no print');
+    window.print();
+    if (pdf) toast('اختر «حفظ كملف PDF» من نافذة الطباعة', false);
+  } catch (e) {
+    toast('المتصفح لا يفتح نافذة الطباعة من هنا — افتح التطبيق في المتصفح نفسه', true);
+  }
+}
 function printColourChoice(done){
   var last = '';
   try { last = localStorage.getItem('pr_print_colour') || ''; } catch (e) {}
@@ -1175,6 +1190,8 @@ function printColourChoice(done){
     (sw.length ? '<div class="swatchline">' + sw.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
     '<button id="ppColor">بألوان الجهة</button>' +
     '<button class="ghost" id="ppPlain" style="margin-top:10px">أبيض وأسود (توفير الحبر)' + (last === 'plain' ? ' — آخر اختيار' : '') + '</button>' +
+    '<button class="ghost" id="ppPdf" style="margin-top:10px">حفظ كملف PDF</button>' +
+    '<p class="muted" style="margin:8px 0 0;font-size:12px;line-height:1.6">الطباعة وحفظ PDF من نفس نافذة النظام: اختر الطابعة، أو «حفظ كملف PDF» / «Save as PDF».</p>' +
     '<button class="link" id="ppCancel" style="margin-top:8px;width:100%">إلغاء</button>' +
     '</div></div>');
   document.body.appendChild(box);
@@ -1184,8 +1201,9 @@ function printColourChoice(done){
     box.remove();
     if (done) done();
   }
-  $('ppColor').onclick = function(){ choose(true); };
-  $('ppPlain').onclick = function(){ choose(false); };
+  $('ppColor').onclick = function(){ document.body.classList.remove('pdfsave'); choose(true); };
+  $('ppPlain').onclick = function(){ document.body.classList.remove('pdfsave'); choose(false); };
+  $('ppPdf').onclick = function(){ document.body.classList.add('pdfsave'); choose(true); };
   $('ppCancel').onclick = function(){ box.remove(); };
 }
 
@@ -1205,7 +1223,7 @@ function printScreen(ownHead){
     }
   } catch (e) {}
   ensurePrintBrand();
-  printColourChoice(function(){ setTimeout(function(){ window.print(); }, 80); });
+  printColourChoice(function(){ doPrint(); });
 }
 
 function renderGate(msg){
@@ -1287,7 +1305,7 @@ function renderHome(){
         '<a class="icobtn" id="lang" href="en/" hreflang="en" title="Language" aria-label="Language">' + 'English' + '</a>' +
         (roleAtLeast('administrator')
           ? '<button class="icobtn" id="gear" title="الإعدادات" aria-label="الإعدادات">' + ico('gear') + '</button>'
-          : '<button class="icobtn" id="out" title="خروج" aria-label="خروج">' + ico('lock') + '</button>') +
+          : '<button class="icobtn" id="out" title="خروج" aria-label="خروج">' + ico('lock') + '<span class="icoword">خروج</span></button>') +
       '</div></div>' +
     (orgBrandHtml() ? '<div class="orghome">' + orgBrandHtml() + '</div>' : '') +
     '<p class="sub">' + (c['new code']||0) + ' مريض · ' + (c['Surgery']||0) + ' عملية · ' +
