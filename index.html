@@ -176,6 +176,13 @@
     background:var(--bg);pointer-events:none}
   #brandfoot .splashFoot{padding:10px 0 8px}
   /* moving through a list of records without going back to it */
+  /* the saved-file bar: the same file, one tap away, when the phone refuses the
+     automatic download */
+  .savebar{position:fixed;left:10px;right:10px;bottom:64px;z-index:96;display:flex;align-items:center;gap:10px;
+    background:#12203a;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .savebar span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left}
+  .savebar a{flex:0 0 auto;background:#fff;color:#12203a;border-radius:9px;padding:7px 12px;font-weight:700;text-decoration:none}
+  .savebar .link{color:#fff;flex:0 0 auto;padding:0 4px;font-size:16px}
   .navrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;
     background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
   .navrow .link{padding:4px 6px}
@@ -484,7 +491,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.19.1';
+var VERSION = '1.19.2';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -2127,12 +2134,28 @@ function buildXlsx(sheets){
 }
 /* الأسماء لاتينية عن قصد: المتصفحات (و Electron) بتستبدل أي اسم فيه حروف
    عربية بـ «download» من غير امتداد، والملف بيبقى مش قابل للفتح بالدبل كليك. */
+/* A phone can refuse a download that was not started by a tap — the file is built
+   after a server call, so Safari in particular drops it and the button looks dead.
+   The download is still attempted, and a bar with the same file stays on screen so
+   one tap saves it. */
 function downloadBlob(blob, filename){
+  var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
   document.body.appendChild(a); a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  setTimeout(function(){ a.remove(); }, 1500);
+  saveBar(url, filename);
+}
+function saveBar(url, filename){
+  var old = document.getElementById('savebar');
+  if (old) old.remove();
+  var bar = el('<div id="savebar" class="savebar"><span>الملف جاهز: ' + esc(filename) + '</span>' +
+    '<a download="' + esc(filename) + '" href="' + url + '">احفظ الملف</a>' +
+    '<button class="link" id="savebarx" aria-label="إغلاق">×</button></div>');
+  document.body.appendChild(bar);
+  if (document.getElementById('savebarx')) document.getElementById('savebarx').onclick = function(){ bar.remove(); };
+  setTimeout(function(){ if (bar.parentNode) bar.remove(); }, 60000);
 }
 
 /* ------------------------------------------------------------- statistics
@@ -3739,7 +3762,7 @@ function qExport(){
    server cannot answer, the export stops instead of writing a reversible code. */
 function exportDeid(){
   var r = QSTATE.result;
-  if (!r) { toast('احسب الاستعلام أولًا', true); return; }
+  if (!r || !(r.rows || []).length) { toast('احسب الاستعلام أولًا — لا توجد صفوف للتصدير', true); return; }
   var rows = (r.rows || []);
   // a record row is keyed to the patient through p_id: chemotherapy and MDT rows
   // carry the short number, and using it would give the same patient a second code
