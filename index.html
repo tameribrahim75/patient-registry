@@ -162,6 +162,11 @@
   #brandfoot{position:fixed;left:0;right:0;bottom:0;z-index:95;max-width:none;
     background:var(--bg);pointer-events:none}
   #brandfoot .splashFoot{padding:10px 0 8px}
+  /* moving through a list of records without going back to it */
+  .navrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+  .navrow .link{padding:4px 6px}
+  .navrow .link[disabled]{opacity:.35;pointer-events:none}
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
   .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
@@ -465,7 +470,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.17.2';
+var VERSION = '1.18.0';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -1237,6 +1242,7 @@ function renderSetup(){
 
 /* ------------------------------------------------------------------ home */
 function renderHome(){
+  STATE.nav = null;
   STATE.dupBack = null;
   // leaving the form by any route must drop the queued link: a later failing save
   // would otherwise replace (and erase) an unrelated waiting item
@@ -1334,8 +1340,9 @@ function renderResults(v, d, offlineMode){
     });
     h += '</ul></div>';
     box.innerHTML = h;
+    setNav(d.results.map(function(p){ return p.patient_id; }), 'نتائج البحث');
     Array.prototype.forEach.call(box.querySelectorAll('li'), function(li){
-      li.onclick = function(){ openPatient(li.getAttribute('data-id')); };
+      li.onclick = function(){ navOpen(li.getAttribute('data-id')); };
     });
   }
 }
@@ -1380,6 +1387,37 @@ function doSearch(v){
 
 /* --------------------------------------------------------------- patient */
 var OPEN_SEQ = 0;
+/* Moving from one record to the next without going back to the list: the page
+   that sent him here leaves the order behind, and the card walks it. */
+function setNav(ids, label){
+  ids = (ids || []).filter(function(x){ return !!x; });
+  STATE.nav = ids.length ? { ids: ids, at: -1, label: label || '' } : null;
+}
+function navOpen(id){
+  if (!STATE.nav) return openPatient(id);
+  var i = STATE.nav.ids.indexOf(id);
+  if (i >= 0) STATE.nav.at = i; else STATE.nav = null;
+  openPatient(id);
+}
+function navStep(d){
+  if (!STATE.nav) return;
+  var i = STATE.nav.at + d;
+  if (i < 0 || i >= STATE.nav.ids.length) return;
+  STATE.nav.at = i;
+  openPatient(STATE.nav.ids[i]);
+}
+function navBar(){
+  var n = STATE.nav;
+  if (!n || !n.ids.length) return '';
+  var at = n.at < 0 ? 0 : n.at;
+  return '<div class="navrow">' +
+    '<button class="link" id="navprev"' + (at <= 0 ? ' disabled' : '') + '>‹ السابق</button>' +
+    '<span class="muted" style="font-size:12.5px">' + (at + 1) + ' من ' + n.ids.length +
+      (n.label ? ' · ' + esc(n.label) : '') + '</span>' +
+    '<button class="link" id="navnext"' + (at >= n.ids.length - 1 ? ' disabled' : '') + '>التالي ›</button>' +
+  '</div>';
+}
+
 function openPatient(id, force){
   // the cached records belong to the patient they were fetched for. Online they
   // are never trusted: after saving, the screen used to show the OLD list and the
@@ -1421,6 +1459,7 @@ function renderPatient(){
     '<button class="link" id="pprint" title="طباعة أو حفظ PDF">' + ico('print') + 'طباعة</button>' +
     (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">' + ico('trash') + '</button>' : '') +
     (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
+    navBar() +
     (STATE.pendingPatient ? '<div class="warnbox" style="margin-bottom:10px">هذا المريض في انتظار اعتماد المحرر — لن يظهر في البحث أو في نسخة الأجهزة قبل الاعتماد.</div>' : '') +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
     '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
@@ -1458,6 +1497,8 @@ function renderPatient(){
     if (d) showDuplicates(d.hits, d.data, d.proceed); else renderHome();
   };
   if ($('back')) $('back').onclick = function(){ STATE.dupBack = null; renderHome(); };
+  if ($('navprev')) $('navprev').onclick = function(){ navStep(-1); };
+  if ($('navnext')) $('navnext').onclick = function(){ navStep(1); };
   attachBind();
   if ($('edit')) $('edit').onclick = function(){ renderPatientForm(p); };
   if ($('pprint')) $('pprint').onclick = printScreen;
@@ -4053,8 +4094,9 @@ function renderMissing(){
       }).join('') : '<p class="muted">كل الحقول مكتملة.</p>') +
       (bad.length > 200 ? '<p class="muted">يظهر أول ٢٠٠ — استخدم تصدير إكسل للباقي.</p>' : '') + '</div>';
     $('mbody').innerHTML = h;
+    setNav(bad.map(function(r){ return r.patient_id; }), 'البيانات الناقصة');
     Array.prototype.forEach.call(document.querySelectorAll('.mrec'), function(el){
-      el.onclick = function(){ openPatient(el.getAttribute('data-id')); };
+      el.onclick = function(){ navOpen(el.getAttribute('data-id')); };
     });
   }).catch(handle);
 }
