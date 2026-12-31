@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.14 - منع تكرار سجل المريض، حذف المجموعة محكم، الأدوار والطباعة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.15 - إزالة معدل التردد (ملف الجدد بلا زيارات) - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1806,8 +1806,6 @@ function statsData(){
   d.recsByKind = tally(R, function(r){ return r.kind || 'غير معروف'; });
   d.recsByMonth = tally(R, function(r){ var s = String(r.date || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(s) ? s : 'بلا تاريخ'; });
   var per = recsPerPatient();
-  d.freq = tally(P, function(p){ var n = per[p.patient_id] || 0; return n === 0 ? 'بدون سجلات' : n === 1 ? 'سجل واحد' : n === 2 ? 'سجلان' : '٣ سجلات أو أكثر'; });
-  d.freqAvg = P.length ? (R.length / P.length) : 0;
   // cross tables
   var topTumors = pairs(d.tumor, 6).map(function(x){ return x[0]; });
   d.crossTumorAge = topTumors.map(function(t){
@@ -2004,8 +2002,6 @@ function renderStats(){
       svgBars(pairs(d.status, 8), '#a21caf'));
     body += statCard('السجلات حسب النوع', null, 'العمليات والباثولوجي والكيماوي وMDT',
       svgBars(pairs(d.recsByKind), '#334155'));
-    body += statCard('معدل التردد', (Math.round(d.freqAvg * 100) / 100) + ' سجل لكل مريض',
-      'متوسط عدد السجلات المسجلة لكل مريض', svgBars(pairs(d.freq), '#0f766e'));
     // cross tables
     var ageCols = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+','غير مسجل'];
     body += statCard('نوع الورم × العمر', null, 'أعلى ٦ أنواع',
@@ -2025,7 +2021,7 @@ function exportStats(){
     var d = statsData();
     var rowsOf = function(list, a, b){ return [[a, b]].concat(list.map(function(x){ return [String(x[0]), x[1]]; })); };
     var sheets = [
-      { name: 'الملخص', rows: [['البند','القيمة'], ['إجمالي المرضى', d.total], ['إجمالي السجلات', STATS.records.length], ['متوسط السجلات للمريض', Math.round(d.freqAvg * 100) / 100]] },
+      { name: 'الملخص', rows: [['البند','القيمة'], ['إجمالي المرضى', d.total], ['إجمالي السجلات', STATS.records.length]] },
       { name: 'حسب السنة', rows: rowsOf(pairs(d.byYear), 'السنة', 'عدد المرضى') },
       { name: 'حسب الشهر', rows: rowsOf(pairs(d.byMonth).sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); }), 'الشهر', 'عدد المرضى') },
       { name: 'الأعمار', rows: rowsOf(pairs(d.ages), 'الفئة', 'عدد المرضى') },
@@ -2035,8 +2031,7 @@ function exportStats(){
       { name: 'المحافظة', rows: rowsOf(pairs(d.gov), 'المحافظة', 'عدد المرضى') },
       { name: 'تصنيف المرض', rows: rowsOf(pairs(d.disease), 'التصنيف', 'عدد المرضى') },
       { name: 'الحالة', rows: rowsOf(pairs(d.status), 'الحالة', 'عدد المرضى') },
-      { name: 'السجلات', rows: rowsOf(pairs(d.recsByKind), 'النوع', 'عدد السجلات') },
-      { name: 'التردد', rows: rowsOf(pairs(d.freq), 'عدد السجلات', 'عدد المرضى') }
+      { name: 'السجلات', rows: rowsOf(pairs(d.recsByKind), 'النوع', 'عدد السجلات') }
     ];
     var stamp = new Date().toISOString().slice(0, 10);
     downloadBlob(buildXlsx(sheets), 'registry-stats-' + stamp + '.xlsx');
