@@ -371,7 +371,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.9.0 - هوية الجهة وتحسينات الإدخال - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.9.1 - سطر التشغيل الأول - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -3943,10 +3943,22 @@ function showErrors(errs){
 }
 
 /* ------------------------------------------------------------------ boot */
+function firstRunOnThisDevice(){
+  try {
+    return !localStorage.getItem('pr_db_at') && !localStorage.getItem('pr_boot') && !localStorage.getItem('pr_index_at');
+  } catch (e) { return false; }
+}
 function boot(){
+  var first = firstRunOnThisDevice();
   $('app').innerHTML = '<div class="center pad"><span class="spin"></span>' +
-    '<div class="muted" id="bootMsg" style="margin-top:12px">جارِ تجهيز التطبيق… الفتحة الأولى تستغرق حتى دقيقة</div></div>';
-  setTimeout(function(){ var m=$('bootMsg'); if (m) m.textContent = 'جارِ تحميل بيانات المرضى… اترك الشاشة مفتوحة'; }, 9000);
+    '<div class="muted" id="bootMsg" style="margin-top:12px">' +
+      (first ? 'التشغيل الأول — جارِ تجهيز التطبيق… قد يستغرق حتى دقيقة'
+             : 'جارِ تجهيز التطبيق…') +
+    '</div></div>';
+  setTimeout(function(){
+    var m = $('bootMsg');
+    if (m) m.textContent = (first ? 'التشغيل الأول — ' : '') + 'جارِ تحميل بيانات المرضى… اترك الشاشة مفتوحة';
+  }, 9000);
   call('bootstrap', {}).then(function(d){
     STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
     STATE.counts = d.counts || {}; STATE.next = d.next || {};

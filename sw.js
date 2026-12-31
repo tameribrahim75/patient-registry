@@ -1,5 +1,5 @@
 /* Service worker: the app opens and works with no internet at all. */
-var CACHE = 'pr-v33-2026-12-31';
+var CACHE = 'pr-v34-2026-12-31';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function(e){
