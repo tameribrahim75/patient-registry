@@ -157,6 +157,7 @@
   .colchart .colbar{border:1px solid #374151 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .stattable table{min-width:0 !important}
   .brandfooter{padding-top:10px !important}
+  .noprints{display:none !important}      /* a table of patient names never goes on paper */
   .printonly{display:block !important}
 }
 .printonly{display:none}
@@ -241,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.8 - إحصاءات أنظف: «غير محدد» بدل الكود، والأعمار بترتيبها - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.9 - حذف المجموعة يحتاج فلترًا، وأسماء المرضى لا تُطبع - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1245,8 +1246,14 @@ function stateNote(st){
   if (st === 'rejected') return ' · مرفوض';
   return '';
 }
+/* The sheet may hold the country in English; the screen is Arabic, so the six
+   seeded countries get their Arabic names, and anything else stays as written. */
+var NAT_AR = { 'Egypt': 'مصر', 'Yemen': 'اليمن', 'Sudan': 'السودان', 'America': 'أمريكا',
+               'Lebanon': 'لبنان', 'Libya': 'ليبيا', 'Saudi Arabia': 'السعودية',
+               'Jordan': 'الأردن', 'Syria': 'سوريا', 'Iraq': 'العراق', 'Palestine': 'فلسطين' };
+function natArabic(name){ return NAT_AR[name] || name; }
 function natName(code){
-  for (var i=0;i<STATE.nationalities.length;i++) if (natCode(STATE.nationalities[i].code) === code) return STATE.nationalities[i].country;
+  for (var i=0;i<STATE.nationalities.length;i++) if (natCode(STATE.nationalities[i].code) === code) return natArabic(STATE.nationalities[i].country);
   return code ? ('غير معروف (' + code + ')') : '—';
 }
 
@@ -1912,8 +1919,8 @@ function brandFooter(){
   return '<div class="brandfooter"><img src="' + LOGO_B64 + '" alt="Thraksat" style="height:26px;display:block;margin:0 auto 6px">' +
          '<span>Created by Thraksat</span></div>';
 }
-function statCard(title, big, note, chart, extra){
-  return '<div class="statcard">' +
+function statCard(title, big, note, chart, extra, cls){
+  return '<div class="statcard' + (cls ? ' ' + cls : '') + '">' +
     '<div class="stattitle">' + esc(title) + '</div>' +
     (big !== null && big !== undefined ? '<div class="statbig">' + big + '</div>' : '') +
     (note ? '<div class="statnote">' + note + '</div>' : '') +
@@ -1940,7 +1947,7 @@ function renderStats(){
       svgBars(pairs(d.byYear).filter(function(x){ return x[0] !== 'غير مسجل'; }), '#1f6feb'));
     var months = pairs(d.byMonth).filter(function(x){ return x[0] !== 'غير مسجل'; })
       .sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); }).slice(-18);
-    body += statCard('آخر ١٨ شهر (عدد المسجلين)', null, 'كل عمود شهر', svgBars(months, '#0ea5a4'));
+    body += statCard('المسجلون بحسب الشهر' + (months.length ? ' (آخر ' + months.length + ' شهرًا فيها بيانات)' : ''), null, 'كل عمود شهر', svgBars(months, '#0ea5a4'));
     // the age bands read in order, not by how many people are in them
     var ageOrder = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+'];
     var agePairs = ageOrder.filter(function(b){ return d.ages[b]; }).map(function(b){ return [b, d.ages[b]]; });
@@ -1963,9 +1970,9 @@ function renderStats(){
       svgBars(pairs(d.recsByKind), '#334155'));
     body += statCard('معدل التردد', (Math.round(d.freqAvg * 100) / 100) + ' سجل لكل مريض',
       'متوسط عدد السجلات المسجلة لكل مريض', svgBars(pairs(d.freq), '#0f766e'));
-    body += statCard('أكثر ١٠ مرضى تكرارًا', null, '', '',
+    if (STATS.records.length) body += statCard('أكثر ١٠ مرضى تكرارًا', null, 'أعلى عشرة بعدد السجلات', '',
       '<div class="stattable"><table><tr><th>الاسم</th><th>عدد السجلات</th></tr>' +
-      d.topPatients.map(function(t){ return '<tr><td>' + esc(t[0]) + '</td><td>' + t[1] + '</td></tr>'; }).join('') + '</table></div>');
+      d.topPatients.map(function(t){ return '<tr><td>' + esc(t[0]) + '</td><td>' + t[1] + '</td></tr>'; }).join('') + '</table></div>', 'noprints');
     // cross tables
     var ageCols = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+','غير مسجل'];
     body += statCard('توفيق: نوع الورم × الفئة العمرية', null, 'أعلى ٦ أنواع',
@@ -2735,7 +2742,7 @@ function renderQuery(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
     '<button class="link" id="qprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
-    (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">' + ico('lock') + '</button>' : '') +
+    (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">' + ico('lock') + 'بدون أسماء</button>' : '') +
     '<button class="link quiet" id="qx" title="تصدير النتيجة إلى إكسل">' + ico('download') + 'إكسل</button></div>' +
     '<div class="card">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
@@ -2886,7 +2893,7 @@ function qOut(){
     '<div class="statbig">' + r.total.toLocaleString('ar-EG') + '</div>' +
     '<div class="statnote">من إجمالي ' + r.all.toLocaleString('ar-EG') + ' · ' + esc(qFilterText()) +
       (g1 ? ' · تجميع: ' + esc(qLabel(g1)) + (g2 ? ' × ' + esc(qLabel(g2)) : '') : '') + '</div>' +
-    (roleAtLeast('administrator') && r.total ? '<button class="ghost" id="q_del" style="margin-top:10px">حذف المجموعة (نقل للمحذوفين)</button>' : '') +
+    (roleAtLeast('administrator') && r.total && QSTATE.filters.length ? '<button class="ghost" id="q_del" style="margin-top:10px">حذف المجموعة (نقل للمحذوفين)</button>' : '') +
     '</div>';
 
 
@@ -2936,7 +2943,7 @@ function qOut(){
     var typed = prompt('ستنتقل ' + ids.length + ' مريض وسجلاتهم إلى «المحذوفون»:\n\n' + names.join('\n') +
                        (ids.length > names.length ? '\n…' : '') + '\n\nاكتب العدد ' + ids.length + ' للتأكيد:');
     if (String(typed || '').trim() !== String(ids.length)) { toast('لم يتأكد الحذف', true); return; }
-    call('deleteGroup', { ids: ids }).then(function(d){
+    call('deleteGroup', { ids: ids, filters: QSTATE.filters }).then(function(d){
       toast('نُقلوا: ' + (d && d.deleted || 0) + ' مريض');
       QSTATE.result = null; qOut(); syncAll().catch(function(){});
     }).catch(handle);
