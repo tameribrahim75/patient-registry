@@ -470,7 +470,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.18.0';
+var VERSION = '1.18.1';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -977,6 +977,24 @@ function syncAll(onStep){
     localStorage.setItem('pr_db_at', new Date().toISOString());
     return true;
   });
+}
+/* The device keeps a copy of one data file. When the app starts reading another
+   one — the admin switching to a test set, or back — that copy is from the wrong
+   registry, and every screen that counts from it (statistics above all) would show
+   the other file's rows. The copy is dropped and pulled again instead. */
+function sourceNow(srcId){
+  if (srcId) STATE.source = srcId;
+  var prev = '';
+  try { prev = localStorage.getItem('pr_src') || ''; } catch (e) { prev = ''; }
+  // a copy that predates this check (no stored source id) cannot be trusted either:
+  // it may be the other file's rows, so it is dropped once
+  var changed = !!(STATE.source && (prev ? prev !== STATE.source : !!localStorage.getItem('pr_db_at')));
+  if (STATE.source) { try { localStorage.setItem('pr_src', STATE.source); } catch (e) {} }
+  return changed;
+}
+function dropDeviceCopy(){
+  try { localStorage.removeItem('pr_index_at'); } catch (e) {}
+  return LDB.clearAll().catch(function(){});
 }
 function dbAge(){
   var at = localStorage.getItem('pr_db_at');
@@ -2091,7 +2109,11 @@ function downloadBlob(blob, filename){
 var STATS = { patients: [], records: [], ready: false };
 
 function statsLoad(){
-  return Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
+  var stale = !!(STATE.source && (function(){
+    try { var p = localStorage.getItem('pr_src') || ''; return p && p !== STATE.source; } catch (e) { return false; }
+  })());
+  var prep = stale ? dropDeviceCopy().then(function(){ return syncAll(function(){}); }).then(function(){ refreshIndex(); }) : Promise.resolve();
+  return prep.then(function(){ return Promise.all([LDB.all('patients'), LDB.all('records')]); }).then(function(r){
     STATS.patients = r[0] || []; STATS.records = r[1] || []; STATS.ready = true;
     // chemotherapy and MDT rows are stored against the short number while every
     // other row uses the file number: without this mapping the repeat rate, the
@@ -4368,12 +4390,15 @@ function boot(){
     STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
     STATE.counts = d.counts || {}; STATE.next = d.next || {};
     STATE.shared_code = d.shared_code !== false;
+    var switched = sourceNow(d.source);
     try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next, shared_code: STATE.shared_code })); } catch (e) {}
+    if (switched) dropDeviceCopy();
     loadIdentity();
     renderHome();
     updateQueueBadge();
     recoverUnsaved();          // anything left from a full device goes back in the queue
-    syncQueue().then(function(){ if (dbStale(6)) syncAll(); });
+    if (switched) toast('تغيّر مصدر البيانات — ينزل نسخة الملف الجديد');
+    syncQueue().then(function(){ if (switched || dbStale(6)) syncAll().then(function(){ refreshIndex(); }); });
     refreshIndex();
     splashHide();
   }).catch(function(e){
@@ -4512,6 +4537,7 @@ setInterval(function(){
   loadIdentity();                       // branding first: the identity fills the opening screen
   installBrandHome();                   // and a way home from every screen
   call('status', {}).then(function(d){
+    if (d && d.source) STATE.source = d.source;
     if (d && d.needsSetup) { renderSetup(); splashHide(); return; }
     if (STATE.token) { boot(); return; }
     renderGate(); splashHide();
