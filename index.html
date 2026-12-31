@@ -213,6 +213,7 @@ function toast(msg, bad){
 }
 var APP_URL = window.__APP_URL__ || (location.origin + location.pathname);
 function call(action, payload){
+  var sentToken = STATE.token;          // the session this request belongs to
   return fetch(APP_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -225,14 +226,20 @@ function call(action, payload){
       // one place for the expired or stopped session: every caller that gets
       // AUTH/SUSPENDED wipes the device copy, not only the saves
       if ((res.code === 'AUTH' || res.code === 'SUSPENDED') && action !== 'login' && action !== 'status') {
-        setTimeout(function(){ sessionExpired(res.code === 'SUSPENDED'); }, 0);
+        setTimeout(function(){
+          // a reply that belongs to an older session must never wipe a newer one,
+          // and a form holding unsaved data keeps the screen until the user moves
+          if (STATE.token !== sentToken) return;
+          if (window.__holdForm) return;
+          sessionExpired(res.code === 'SUSPENDED');
+        }, 0);
       }
       return Promise.reject(res);
     }
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.3 - لا سجل يُفقد عند امتلاء التخزين، والمسح يمر بكل رد - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.4 - النموذج لا يُستبدل، والرد المتأخر لا ينهي جلسة جديدة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -336,6 +343,9 @@ function retryQueue(){
 var SYNCING = false;
 function syncQueue(){
   if (SYNCING) return Promise.resolve(0);
+  // a save that could not even be queued is recovered on every sync, not only
+  // after a sign-in: with no connection it used to stay hidden for ever
+  if (online() && stashRead().length) recoverUnsaved();
   var q = readQueue();
   if (!q.length || !online()) { updateQueueBadge(); return Promise.resolve(0); }
   SYNCING = true;
@@ -383,6 +393,7 @@ function syncQueue(){
 
 /* «في الانتظار»: what is on the device, why it did not upload, and what to do */
 function renderQueue(){
+  STATE.queueEditId = null;
   var q = readQueue();
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">لم يُرفع بعد</div>' +
     '<button class="link" id="qexport">' + ico('download') + 'تصدير</button></div>';
@@ -443,6 +454,9 @@ function renderQueue(){
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 function saveOrQueue(action, payload, onOk){
   payload = payload || {};
+  // captured BEFORE the request: a late answer may arrive after the session was
+  // cleared, and the entry must still carry its owner and the item it replaces
+  var byNow = STATE.user || '', editNow = STATE.queueEditId || '';
   if (!payload.requestId) payload.requestId = uid();   // same id on retry: the server saves once
   return call(action, payload).then(onOk, function(err){
     // NET: no connection. AUTH: the 6-hour session expired mid-entry. Both keep
@@ -451,15 +465,15 @@ function saveOrQueue(action, payload, onOk){
       // a full device used to throw here, before the sign-in screen opened: the
       // form stayed but there was no way back in. Keep the payload aside instead.
       var queued = true;
-      try { enqueue(action, payload, STATE.queueEditId); }
-      catch (e2) { queued = stashUnsaved(action, payload); }
+      try { enqueue(action, payload, editNow, byNow); }
+      catch (e2) { queued = stashUnsaved(action, payload, byNow, editNow); }
       if (err.code === 'AUTH' || err.code === 'SUSPENDED') {
         toast(queued
           ? 'انتهت الجلسة — سجّل الدخول من جديد، وكل ما سجلته محفوظ على الجهاز'
           : 'انتهت الجلسة والمساحة على الجهاز ممتلئة. البيانات ظاهرة في النموذج — انسخها، ثم سجّل الدخول', true);
-        if (queued) setTimeout(function(){ sessionExpired(err.code === 'SUSPENDED'); }, 1400);
-        // nothing was kept: the form must NOT be replaced under the user's hands
-        else signInBar();
+        // nothing was kept: the form must NOT be replaced under the user's hands.
+        // call() already schedules the expiry; the flag makes it stand down.
+        if (!queued) { window.__holdForm = true; signInBar(); }
       } else if (err.code === 'NET') {
         toast(queued ? 'لا يوجد اتصال — السجل محفوظ على الجهاز وسيُرفع تلقائيًا'
                      : 'لا يوجد اتصال والمساحة ممتلئة — لم يُحفظ شيء', !queued);
@@ -480,7 +494,10 @@ function signInBar(){
   b.innerHTML = '<span style="flex:1">انتهت الجلسة ولم تُحفظ البيانات. انسخها أو صوّرها، ثم سجّل الدخول.</span>' +
                 '<button id="signinbtn" style="background:#fff;color:#7c2d12;border:0;border-radius:10px;padding:8px 14px;font-size:14px">تسجيل الدخول</button>';
   document.body.appendChild(b);
-  $('signinbtn').onclick = function(){ sessionExpired(false); };
+  // the fields stay visible and copyable: the bar pushes the page up instead of
+  // covering what the user still has to copy
+  document.body.style.paddingBottom = '72px';
+  $('signinbtn').onclick = function(){ window.__holdForm = false; sessionExpired(false); };
 }
 function stashRead(){
   try {
@@ -488,12 +505,12 @@ function stashRead(){
     return Object.prototype.toString.call(d) === '[object Array]' ? d : [];
   } catch (e) { return []; }
 }
-function stashUnsaved(action, payload){
+function stashUnsaved(action, payload, by, editId){
   // Last resort when the queue itself cannot be written. It is a LIST: a second
   // failed save used to overwrite the first one and lose it silently. The owner
   // and the edited item travel with it, so it is uploaded under the right name.
   var list = stashRead();
-  list.push({ action: action, payload: payload, by: STATE.user || '', editId: STATE.queueEditId || '',
+  list.push({ action: action, payload: payload, by: by || STATE.user || '', editId: editId || '',
               ts: new Date().toISOString() });
   try { localStorage.setItem('pr_unsaved', JSON.stringify(list)); return true; }
   catch (e) { return false; }
@@ -517,6 +534,7 @@ function recoverUnsaved(){
     else localStorage.removeItem('pr_unsaved');
   } catch (e) {}
   if (back) toast('رجّعت ' + back + ' سجل لم يُحفظ قبل تسجيل الدخول إلى قائمة الانتظار');
+  window.__holdForm = false;
 }
 
 /* A suspended account must not leave patient data readable on the device: the
@@ -547,6 +565,8 @@ function sessionExpired(suspended){
   STATE.token = ''; STATE.user = ''; STATE.role = '';
   localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
   wipeLocalCopy();
+  try { var sb = document.getElementById('signinbar'); if (sb) sb.remove(); } catch (e) {}
+  document.body.style.paddingBottom = '';
   var msg = suspended
     ? 'تم إيقاف هذا الحساب. مسحت نسخة البيانات من هذا الجهاز. راجع المدير.'
     : 'انتهت الجلسة ومسحت نسخة البيانات من هذا الجهاز. ادخل من جديد لتعود، وكل ما لم يُرفع محفوظ.';
@@ -771,7 +791,10 @@ function offlineSearch(q){
 }
 
 function handle(err){
-  if (err && (err.code === 'AUTH' || err.code === 'EMPTY')) { STATE.token = ''; localStorage.removeItem(TOKEN_KEY); renderGate(); return; }
+  // AUTH and SUSPENDED are handled once, in call(): clearing the token here used
+  // to kill the session before the timer could decide whether to wipe
+  if (err && (err.code === 'AUTH' || err.code === 'SUSPENDED')) return;
+  if (err && err.code === 'EMPTY') { STATE.token = ''; localStorage.removeItem(TOKEN_KEY); renderGate(); return; }
   toast((err && err.message) || 'حدثت مشكلة', true);
 }
 function today(){ var d = new Date(); var m = d.getMonth()+1, day = d.getDate();
@@ -921,6 +944,9 @@ function renderSetup(){
 
 /* ------------------------------------------------------------------ home */
 function renderHome(){
+  // leaving the form by any route must drop the queued link: a later failing save
+  // would otherwise replace (and erase) an unrelated waiting item
+  STATE.queueEditId = null;
   var c = STATE.counts || {};
   $('app').innerHTML =
     '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
@@ -3500,10 +3526,11 @@ function boot(){
     try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next, shared_code: STATE.shared_code })); } catch (e) {}
     renderHome();
     updateQueueBadge();
+    recoverUnsaved();          // anything left from a full device goes back in the queue
     syncQueue().then(function(){ if (dbStale(6)) syncAll(); });
     refreshIndex();
   }).catch(function(e){
-    if (e.code === 'AUTH') { renderGate(); return; }
+    if (e.code === 'AUTH' || e.code === 'SUSPENDED') return;   // call() decides, not boot
     if (e && e.code === 'NET') { offlineBoot(); return; }
     handle(e);
   });
