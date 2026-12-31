@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.11 - إصلاح تكرار الدوال وأعمدة الإكسل بعد Z والدور الافتراضي - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.12 - إيقاف تبويب MDT مؤقتًا (بياناته كما هي) - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -712,7 +712,10 @@ function saveLocalPatient(d){
 }
 
 /* pull the whole registry down to the device, tab by tab */
-var SYNC_TABS = ['new code', 'Surgery', 'Pathology', 'chemotherapy', 'MDT'];
+/* The MDT tab is incomplete, so it is switched off in the app while its data stays
+   untouched in the sheet. Flip this flag back to true when the tab is ready. */
+var TAB_ON = { mdt: false };
+var SYNC_TABS = ['new code', 'Surgery', 'Pathology', 'chemotherapy'].concat(TAB_ON.mdt ? ['MDT'] : []);
 function syncAll(onStep){
   if (!online()) return Promise.resolve(false);
   var i = 0, patients = null, records = [];
@@ -1156,7 +1159,7 @@ function renderPatient(){
     section('العمليات', r.surgery, 'surgery') +
     section('الباثولوجي', r.pathology, 'pathology') +
     section('الكيماوي', r.chemo, 'chemo') +
-    section('MDT', r.mdt, 'mdt');
+    (TAB_ON.mdt ? section('MDT', r.mdt, 'mdt') : '');
 
   $('app').innerHTML = h;
   if ($('dupreturn')) $('dupreturn').onclick = function(){
@@ -3353,7 +3356,7 @@ function openAttach(id){
 function timelineCard(p, r){
   var names = { surgery: 'عملية جراحية', pathology: 'باثولوجي', chemo: 'كيماوي', mdt: 'MDT' };
   var ev = [];
-  ['surgery','pathology','chemo','mdt'].forEach(function(k){
+  ['surgery','pathology','chemo'].concat(TAB_ON.mdt ? ['mdt'] : []).forEach(function(k){
     (r[k] || []).forEach(function(it){
       ev.push({ date: it.date || '', kind: names[k], id: it.id || '', notes: it.notes || '' });
     });
