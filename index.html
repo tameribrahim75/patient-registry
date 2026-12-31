@@ -215,7 +215,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.5 - إصلاحات المراجعتين الثالثة والرابعة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.6 - بيانات بحثية: الجنس وتاريخ التشخيص وTNM والدرجة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -968,6 +968,12 @@ function renderPatient(){
       '<dt>الورم</dt><dd>' + ltr(p.tumor) + '</dd>' +
       '<dt>النوع</dt><dd>' + ltr(p.type) + '</dd>' +
       '<dt>الحالة</dt><dd>' + ltr(p.status_id) + '</dd>' +
+      (p.gender ? '<dt>الجنس</dt><dd>' + (p.gender === 'female' ? 'أنثى' : 'ذكر') + '</dd>' : '') +
+      (p.diagnosis_date ? '<dt>تاريخ التشخيص</dt><dd dir="ltr">' + esc(p.diagnosis_date) + '</dd>' : '') +
+      ((p.tnm_t || p.tnm_n || p.tnm_m) ? '<dt>TNM</dt><dd dir="ltr">' +
+        esc([p.tnm_t, p.tnm_n, p.tnm_m].filter(Boolean).join(' ')) + '</dd>' : '') +
+      (p.stage ? '<dt>Stage</dt><dd dir="ltr">' + esc(p.stage) + '</dd>' : '') +
+      (p.grade ? '<dt>Grade</dt><dd dir="ltr">' + esc(p.grade) + '</dd>' : '') +
     '</dl></div>' +
     '<div class="tabs">' +
       '<button data-k="surgery">' + ICON.surgery + 'عملية جراحية</button>' +
@@ -1090,13 +1096,32 @@ function renderPatientForm(p){
         ? 'يُولَّد الرقمان تلقائيًا — وبعد أول حفظ لا يتغيران. إذا كان لديك رقم جاهز فاكتبه قبل أول حفظ.'
         : 'الرقمان يُولَّدان على السيرفر ولا يُكتبان يدويًا.') + '</p>' +
     '</div>' +
+    // research fields: folded away so the daily entry stays short
+    '<details class="card" id="rf"' + (v.gender || v.diagnosis_date || v.tnm_t || v.stage ? ' open' : '') + '>' +
+      '<summary style="cursor:pointer;font-weight:600">بيانات بحثية (اختياري)</summary>' +
+      '<div style="margin-top:10px">' +
+      field('gender', 'الجنس', '<select id="f_gender">' +
+        '<option value="">— بدون —</option>' +
+        '<option value="male"' + (v.gender === 'male' ? ' selected' : '') + '>ذكر</option>' +
+        '<option value="female"' + (v.gender === 'female' ? ' selected' : '') + '>أنثى</option></select>') +
+      field('diagnosis_date', 'تاريخ التشخيص', '<input id="f_diagnosis_date" type="date" value="' + esc(v.diagnosis_date || '') + '">') +
+      '<div class="row">' +
+        '<div style="flex:1">' + field('tnm_t', 'T', '<input id="f_tnm_t" dir="ltr" value="' + esc(v.tnm_t || '') + '" placeholder="T2">') + '</div>' +
+        '<div style="flex:1">' + field('tnm_n', 'N', '<input id="f_tnm_n" dir="ltr" value="' + esc(v.tnm_n || '') + '" placeholder="N0">') + '</div>' +
+        '<div style="flex:1">' + field('tnm_m', 'M', '<input id="f_tnm_m" dir="ltr" value="' + esc(v.tnm_m || '') + '" placeholder="M0">') + '</div>' +
+      '</div>' +
+      field('stage', 'Stage', '<input id="f_stage" dir="ltr" value="' + esc(v.stage || '') + '" placeholder="IIA">') +
+      field('grade', 'الدرجة (Grade)', '<input id="f_grade" dir="ltr" value="' + esc(v.grade || '') + '" placeholder="2">') +
+      '</div>' +
+    '</details>' +
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
   $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
   bindSaveKeys('save');
   $('save').onclick = function(){
     var data = {};
-    ['name','age','nationality_id','governorate','tumor','type','disease_id','status_id','patient_id','short_no'].forEach(function(k){
+    ['name','age','nationality_id','governorate','tumor','type','disease_id','status_id','patient_id','short_no',
+     'gender','diagnosis_date','tnm_t','tnm_n','tnm_m','stage','grade'].forEach(function(k){
       var e = $('f_' + k); data[k] = e ? e.value.trim() : '';
     });
     clearErrors();
@@ -2208,6 +2233,13 @@ var QF_PAT = [
   { k: 'type', l: 'النوع', t: 'code' },
   { k: 'disease_id', l: 'تصنيف المرض', t: 'code' },
   { k: 'status_id', l: 'الحالة', t: 'code' },
+  { k: 'gender', l: 'الجنس', t: 'text', get: function(p){ return p.gender === 'female' ? 'أنثى' : (p.gender === 'male' ? 'ذكر' : ''); } },
+  { k: 'diagnosis_date', l: 'تاريخ التشخيص', t: 'date', dt: 'day' },
+  { k: 'tnm_t', l: 'T', t: 'text' },
+  { k: 'tnm_n', l: 'N', t: 'text' },
+  { k: 'tnm_m', l: 'M', t: 'text' },
+  { k: 'stage', l: 'Stage', t: 'text' },
+  { k: 'grade', l: 'Grade', t: 'text' },
   { k: 'regYear', l: 'سنة التسجيل', t: 'text', get: function(p){ var m = pMonth(p); return m ? String(m.y) : ''; } },
   { k: 'regMonth', l: 'شهر التسجيل', t: 'text', dt: 'month', get: function(p){ var m = pMonth(p); return m ? m.key : ''; } },
   { k: 'recCount', l: 'عدد السجلات', t: 'num' }
@@ -2292,6 +2324,7 @@ function qLoad(){
       o.p_type = p ? p.type : '';
       o.p_status = p ? p.status_id : '';
       o.p_disease = p ? (p.disease_id || '') : '';
+      o.p_gender = p ? (p.gender === 'female' ? 'أنثى' : (p.gender === 'male' ? 'ذكر' : '')) : '';
       var m = p ? pMonth(p) : null;
       o.p_year = m ? String(m.y) : '';
       o.p_ageBand = p ? ageBand(p.age) : '';
@@ -2618,8 +2651,10 @@ function qExport(){
   }
   var cols2 = r.base === 'patient'
     ? [['الاسم', 'name'], ['رقم الملف', 'patient_id'], ['الرقم المختصر', 'short_no'], ['السن', 'age'],
-       ['المحافظة', 'governorate'], ['الجنسية', 'nationality'], ['الورم', 'tumor'], ['النوع', 'type'],
-       ['تصنيف المرض', 'disease_id'], ['الحالة', 'status_id'], ['عدد السجلات', 'recCount']]
+       ['الجنس', 'gender'], ['المحافظة', 'governorate'], ['الجنسية', 'nationality'], ['الورم', 'tumor'], ['النوع', 'type'],
+       ['تصنيف المرض', 'disease_id'], ['الحالة', 'status_id'],
+       ['تاريخ التشخيص', 'diagnosis_date'], ['T', 'tnm_t'], ['N', 'tnm_n'], ['M', 'tnm_m'],
+       ['Stage', 'stage'], ['Grade', 'grade'], ['عدد السجلات', 'recCount']]
     : [['نوع السجل', 'kindLabel'], ['الكود', 'id'], ['التاريخ', 'date'], ['اسم المريض', 'p_name'],
        ['محافظة المريض', 'p_gov'], ['ورم السجل', 'tumor'], ['نوع السجل الفرعي', 'type'], ['المعمل', 'lab'],
        ['ورم المريض', 'p_tumor'], ['نوع المريض', 'p_type'], ['تصنيف مرض المريض', 'p_disease'],
@@ -2684,7 +2719,8 @@ function deidFilterText(){
 }
 
 function writeDeid(r, rows, codes){
-  var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
+  var cols = ['كود البحث', 'السن', 'الجنس', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة',
+              'تاريخ التشخيص', 'T', 'N', 'M', 'Stage', 'Grade', 'السجل', 'التاريخ'];
   var out = [], noCode = 0, ambiguous = 0;
   rows.forEach(function(row){
     var isPat = r.base === 'patient';
@@ -2692,15 +2728,23 @@ function writeDeid(r, rows, codes){
     if (!isPat && row.p_ambiguous) ambiguous++;
     var code = codes[String(pid)] || '';
     if (!code) { noCode++; return; }         // never fall back to a reversible code
+    var sex = isPat ? (row.gender === 'female' ? 'أنثى' : (row.gender === 'male' ? 'ذكر' : '')) : (row.p_gender || '');
     out.push([
       code,
       isPat ? row.age : (row.p_ageBand || ''),
+      sex,
       isPat ? natName(row.nationality_id) : (row.p_nat || ''),
       isPat ? (row.governorate || '') : (row.p_gov || ''),
       isPat ? (row.tumor || '') : (row.p_tumor || ''),
       isPat ? (row.type || '') : (row.p_type || ''),
       isPat ? (row.disease_id || '') : (row.p_disease || ''),
       isPat ? (row.status_id || '') : (row.p_status || ''),
+      isPat ? (row.diagnosis_date || '') : '',
+      isPat ? (row.tnm_t || '') : '',
+      isPat ? (row.tnm_n || '') : '',
+      isPat ? (row.tnm_m || '') : '',
+      isPat ? (row.stage || '') : '',
+      isPat ? (row.grade || '') : '',
       isPat ? '' : (row.kindLabel || row.kind || ''),
       isPat ? (row.registered_on || '') : (row.date || '')
     ]);
