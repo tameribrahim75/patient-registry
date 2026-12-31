@@ -25,6 +25,7 @@
     font-size:17px;line-height:1.5}
   body{padding-bottom:90px}
   .wrap{max-width:640px;margin:0 auto;padding:14px}
+  body{padding-bottom:72px}
   h1{font-size:21px;margin:6px 0 2px}
   h2{font-size:17px;margin:22px 0 8px;color:var(--muted);font-weight:600}
   .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
@@ -149,6 +150,11 @@
   .splashFoot{text-align:center;padding-bottom:6px}
   .splashFoot img{height:30px;display:block;margin:0 auto 6px}
   .splashFoot span{font-size:12px;color:var(--muted)}
+  /* the brand mark: one fixed place at the bottom of every screen, the same spot the
+     opening page shows it in. It never moves with the length of the page. */
+  #brandfoot{position:fixed;left:0;right:0;bottom:0;z-index:95;max-width:none;
+    background:linear-gradient(to top,var(--bg) 62%,transparent);pointer-events:none}
+  #brandfoot .splashFoot{padding:10px 0 8px}
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
   .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
@@ -249,7 +255,7 @@
 <div class="toast" id="toast"></div>
 
 <script>window.__APP_URL__='https://script.google.com/macros/s/AKfycbwkP589ZvjtXYKnFCFttzWDTUodOmdDNE6Nsvgrt3mAcTt5My3Sh3rBnUN_qRSVQau-/exec';</script>
-<div class="wrap" id="brandfoot"></div>
+<div id="brandfoot"></div>
 
 <script>
 /* ------------------------------------------------------------------ icons */
@@ -444,7 +450,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.15.1';
+var VERSION = '1.16.0';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -2239,8 +2245,8 @@ function migrateAll(){
 }
 
 function brandFooter(){
-  return '<div class="brandfooter"><img src="' + LOGO_B64 + '" alt="Thraksat" style="height:26px;display:block;margin:0 auto 6px">' +
-         '<span>Created by @Thraksat</span></div>';
+  // exactly the mark and the line the opening page shows, so every screen carries it the same way
+  return '<div class="splashFoot"><img src="' + LOGO_B64 + '" alt="Thraksat"><span>Created by @Thraksat</span></div>';
 }
 function statCard(title, big, note, chart, extra, cls){
   return '<div class="statcard' + (cls ? ' ' + cls : '') + '">' +
@@ -4266,7 +4272,6 @@ function splashShow(msg){
         '<div class="splashMsg" id="bootMsg"></div>' +
         '<span class="spin"></span>' +
       '</div>' +
-      '<div class="splashFoot"><img src="' + LOGO_B64 + '" alt="Thraksat"><span>Created by @Thraksat</span></div>' +
     '</div>');
     document.body.appendChild(s);
     SPLASH_AT = Date.now();
