@@ -143,6 +143,11 @@
   .orghome{display:flex;align-items:center;gap:8px;margin:-2px 0 8px}
   .orghome img{height:24px;max-width:66px;object-fit:contain}
   .orghome span{font-size:13px;color:var(--muted)}
+  /* the organisation's mark at the top of every screen: tapping it goes home */
+  .orgchip{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0 8px;user-select:none}
+  .orgchip img{height:22px;max-width:64px;object-fit:contain}
+  .orgchip span{font-size:13px;color:var(--muted)}
+  .orgchip:active{opacity:.6}
   .badge{display:inline-block;align-self:center;flex:0 0 auto;font-size:11.5px;padding:1px 8px;border-radius:999px;
     border:1px solid var(--line);color:var(--muted);background:var(--chip);margin-inline-start:6px;white-space:nowrap}
   .badge.pend{color:#8a4b00;background:#fdf1de;border-color:#f0d8ae}
@@ -291,6 +296,37 @@ function applyIdentity(idn){
   var mt = document.querySelector('meta[name=theme-color]');
   if (mt) mt.setAttribute('content', i.primary || '#0f5c8c');
 }
+/* A way home from anywhere: the organisation's own mark sits at the top of every
+   screen, and tapping it returns to the main screen. The home screen already shows
+   it under the header, so it is not drawn twice there. */
+function paintBrandHome(){
+  try {
+    var app = $('app');
+    if (!app) return;
+    var idn = STATE.identity || {}, logos = orgLogos();
+    if (!idn.org_name && !logos.length) return;
+    if (document.querySelector('#app .orghome') || document.querySelector('#app .orgchip')) return;
+    if (document.getElementById('bootMsg') || document.getElementById('sgo') || document.getElementById('gateErr')) return;
+    var chip = document.createElement('div');
+    chip.className = 'orgchip';
+    chip.title = 'الصفحة الرئيسية';
+    chip.innerHTML = (logos.length ? '<img src="' + logos[0] + '" alt="">' : '') +
+                     (idn.org_name ? '<span>' + esc(idn.org_name) + '</span>' : '');
+    chip.onclick = function(){ STATE.dupBack = null; STATE.lastQuery = STATE.lastQuery || ''; renderHome(); };
+    app.insertBefore(chip, app.firstChild);
+  } catch (e) {}
+}
+function installBrandHome(){
+  var app = $('app');
+  if (!app || app.__brandObs) return;
+  try {
+    var obs = new MutationObserver(function(){ paintBrandHome(); });
+    obs.observe(app, { childList: true });
+    app.__brandObs = obs;
+  } catch (e) {}
+  paintBrandHome();
+}
+
 function loadIdentity(){
   var c = identityCached();
   if (c) applyIdentity(c);
@@ -385,7 +421,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.11.1 - تصفح كل نتائج الاستعلام - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.11.2 - تصفح النتائج والعودة للرئيسية - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -4161,6 +4197,7 @@ setInterval(function(){
   var bf = document.getElementById('brandfoot');
   if (bf) bf.innerHTML = brandFooter();
   loadIdentity();                       // branding first: the login screen shows it
+  installBrandHome();                   // and a way home from every screen
   call('status', {}).then(function(d){
     if (d && d.needsSetup) { renderSetup(); return; }
     if (STATE.token) { boot(); return; }
