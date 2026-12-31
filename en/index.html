@@ -146,7 +146,10 @@
   .splashMid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
   .splashLogo{max-width:76%;max-height:32vh;object-fit:contain}
   .splashName{font-size:18px;font-weight:600;color:var(--muted-strong)}
-  .splashMsg{font-size:14px;color:var(--muted);line-height:1.8;max-width:300px}
+  .splashMsg{font-size:14px;color:var(--muted);line-height:1.8;max-width:340px}
+  /* the running lines of the opening screen: one sentence per line, never one long line */
+  .splashMsg .splashLine{display:block}
+  .splashMsg .splashLine + .splashLine{margin-top:3px}
   .splashFoot{text-align:center;padding-bottom:6px}
   .splashFoot img{height:30px;display:block;margin:0 auto 6px}
   .splashFoot span{font-size:12px;color:var(--muted)}
@@ -450,7 +453,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.16.1';
+var VERSION = '1.16.2';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -4211,12 +4214,8 @@ function firstRunOnThisDevice(){
 }
 function boot(){
   var first = firstRunOnThisDevice();
-  splashShow(first ? 'First run — preparing the app… this can take up to a minute'
-                   : 'Preparing the app…');
-  setTimeout(function(){
-    var m = $('bootMsg');
-    if (m) m.textContent = (first ? 'First run — ' : '') + 'جارِ تحميل بيانات المرضى… اترك الشاشة مفتوحة';
-  }, 9000);
+  splashShow(first ? BOOT_LINES.first : BOOT_LINES.start);
+  setTimeout(function(){ if ($('splash')) splashLines(BOOT_LINES.slow); }, 9000);
   call('bootstrap', {}).then(function(d){
     STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
     STATE.counts = d.counts || {}; STATE.next = d.next || {};
@@ -4257,6 +4256,32 @@ function offlineBoot(){
 }
 
 /* ---- the opening screen ------------------------------------------------- */
+/* what the opening screen says while it works: one sentence per line, three or more
+   lines, so the status never runs together as a single long line */
+var BOOT_LINES = {
+  start: ['Preparing the app…',
+          'Loading the patient data…',
+          'Leave this screen open until the home page appears.'],
+  first: ['First run on this device.',
+          'Preparing the app…',
+          'This can take up to a minute.',
+          'Leave this screen open until the home page appears.'],
+  slow:  ['Preparing the app…',
+          'Loading the patient data…',
+          'There is a lot of data, so loading may take a little longer.',
+          'Leave this screen open until the home page appears.']
+};
+function splashLines(lines){
+  var m = $('bootMsg');
+  if (!m) return;
+  while (m.firstChild) m.removeChild(m.firstChild);
+  for (var i = 0; i < lines.length; i++) {
+    var sp = document.createElement('span');
+    sp.className = 'splashLine';
+    sp.textContent = lines[i];
+    m.appendChild(sp);
+  }
+}
 var SPLASH_AT = 0;
 function splashLogoSrc(){
   var l = orgLogos();
@@ -4280,7 +4305,7 @@ function splashShow(msg){
   var lg = $('splashLogo'), nm = $('splashName');
   if (lg) { lg.style.display = ''; lg.src = splashLogoSrc(); }
   if (nm) nm.textContent = logos.length ? '' : (i.org_name || '');
-  if (msg) { var m = $('bootMsg'); if (m) m.textContent = msg; }
+  if (msg) splashLines(msg);
 }
 function splashHide(){
   var s = $('splash');
@@ -4333,7 +4358,7 @@ setInterval(function(){
 }, 5000);
 
 (function start(){
-  splashShow('Preparing the app…');     // the opening screen paints before anything else
+  splashShow(BOOT_LINES.start);          // the opening screen paints before anything else
   var bf = document.getElementById('brandfoot');
   if (bf) bf.innerHTML = brandFooter();
   loadIdentity();                       // branding first: the identity fills the opening screen
