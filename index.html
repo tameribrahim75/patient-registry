@@ -204,6 +204,8 @@ var STATE = { token: localStorage.getItem(TOKEN_KEY) || '',
   role: localStorage.getItem('pr_role') || '', user: localStorage.getItem('pr_user') || '', codes: {}, nationalities: [], counts: {}, next: {}, screen: 'home', patient: null, back: null };
 
 function $(id){ return document.getElementById(id); }
+/* A Latin step inside an Arabic sentence must not be reordered by the bidi engine */
+function ltrSpan(t){ return '<bdi dir="ltr">' + esc(t) + '</bdi>'; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function el(html){ var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
 function ltr(x){ return '<span dir="ltr" style="unicode-bidi:isolate">' + esc(x) + '</span>'; }
@@ -239,7 +241,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.7 - شاشة الاسم المشابه: زر واحد لكل حفظ، والعودة للمطابقات - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.8 - إحصاءات أنظف: «غير محدد» بدل الكود، والأعمار بترتيبها - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -540,6 +542,7 @@ function recoverUnsaved(){
 /* A suspended account must not leave patient data readable on the device: the
    local copy is wiped as soon as the server says the account was stopped. */
 function wipeLocalCopy(){
+  try { STATE.dupBack = null; } catch (e) {}
   // the index and the local database go; the queue stays, so work that was never
   // uploaded is not lost by an expiry
   try {
@@ -1449,7 +1452,8 @@ function showDuplicates(hits, data, proceed){
       // the typed values are NOT thrown away: opening a match is a look, and the
       // user may come straight back to them
       STATE.dupBack = { hits: hits, data: data, proceed: proceed };
-      openPatient(h.patient_id, true);
+      try { openPatient(h.patient_id, true); }
+      catch (e) { STATE.dupBack = null; toast('تعذر فتح هذا السجل — حاول مرة أخرى', true); }
     };
   });
 }
@@ -1712,6 +1716,15 @@ function ageBand(a){
   var b = Math.floor(n / 10) * 10;
   return b + '-' + (b + 9);
 }
+/* A code that means "nothing chosen" is shown as a word, not as a cut code, and
+   a bare 0 left behind by old imports is not a category. */
+function codeLabel(v){
+  var x = String(v == null ? '' : v).trim();
+  if (!x || x === '0') return '';
+  if (/^-?Tum0+$/.test(x)) return 'غير محدد';
+  if (/^-?Type0+$/.test(x)) return 'غير محدد';
+  return x;
+}
 function tally(list, keyFn){
   var m = {};
   list.forEach(function(x){
@@ -1738,8 +1751,8 @@ function statsData(){
   d.byYear = tally(P, function(p){ var m = pMonth(p); return m ? String(m.y) : 'غير مسجل'; });
   d.byMonth = tally(P, function(p){ var m = pMonth(p); return m ? m.key : 'غير مسجل'; });
   d.ages = tally(P, function(p){ return ageBand(p.age); });
-  d.tumor = tally(P, function(p){ return p.tumor; });
-  d.type = tally(P, function(p){ return p.type; });
+  d.tumor = tally(P, function(p){ return codeLabel(p.tumor); });
+  d.type = tally(P, function(p){ return codeLabel(p.type); });
   // the sheet stores a code (-N01); every screen shows the country it means
   d.nat = tally(P, function(p){ return p.nationality_id ? natName(p.nationality_id) : ''; });
   d.gov = tally(P, function(p){ return p.governorate; });
@@ -1928,8 +1941,11 @@ function renderStats(){
     var months = pairs(d.byMonth).filter(function(x){ return x[0] !== 'غير مسجل'; })
       .sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); }).slice(-18);
     body += statCard('آخر ١٨ شهر (عدد المسجلين)', null, 'كل عمود شهر', svgBars(months, '#0ea5a4'));
+    // the age bands read in order, not by how many people are in them
+    var ageOrder = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+'];
+    var agePairs = ageOrder.filter(function(b){ return d.ages[b]; }).map(function(b){ return [b, d.ages[b]]; });
     body += statCard('توزيع الأعمار', null, 'غير مسجل: ' + (d.ages['غير مسجل'] || 0),
-      svgBars(pairs(d.ages).filter(function(x){ return x[0] !== 'غير مسجل'; }), '#7c3aed'));
+      svgBars(agePairs, '#7c3aed'));
     body += statCard('نوع الورم (Tumor)', null, 'مسجل لكل المرضى',
       svgBars(pairs(d.tumor, 8), '#b45309'));
     body += statCard('النوع (Type)', null, 'مسجل لكل المرضى',
