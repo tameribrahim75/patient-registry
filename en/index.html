@@ -385,7 +385,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var BUILD = 'Version 1.10.0 - data source and language - 31 December 2026';
+var BUILD = 'الإصدار 1.11.1 - تصفح كل نتائج الاستعلام - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -2552,6 +2552,29 @@ function bindDataSource(){
       ((d.missing || []).length ? '<br><span style="color:var(--warn)">Missing tabs: ' + esc(d.missing.join(', ')) + '</span>' : '');
   }
   call('dataSource', {}).then(draw).catch(handle);
+  if ($('xlsgo')) $('xlsgo').onclick = function(){
+    var v = ($('f_xls').value || '').trim();
+    if (!v) { toast('الصق رابط ملف الإكسل أولًا', true); return; }
+    var st = $('xlsstatus'), b = $('xlsgo');
+    b.disabled = true; st.textContent = 'يجلب الملف من درايف…';
+    call('excelFetch', { link: v }).then(function(d){
+      if (!d || !d.b64) throw { message: 'لم يصل الملف' };
+      st.textContent = 'قُرئ «' + d.name + '» (' + Math.round((d.size || 0) / 1024) + ' كيلوبايت) — جارِ النسخ الاحتياطي…';
+      // a backup first: an import that touches hundreds of rows must be undoable
+      return call('backupNow', {}).then(function(){
+        st.textContent = 'جارِ قراءة الأوراق ومقارنتها بالبيانات الحالية…';
+        var bin = atob(d.b64), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var file = new File([bytes], d.name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        b.disabled = false;
+        runExcelImport(file, st);
+      });
+    }).catch(function(e){
+      b.disabled = false;
+      st.textContent = (e && (e.message || e.code)) ? (e.message || 'تعذر جلب الملف') : 'تعذر جلب الملف';
+      if (e && e.code) handle(e);
+    });
+  };
   $('dsopen').onclick = function(){
     var url = info && info.url;
     if (!url) { toast('The file link has not arrived yet', true); return; }
@@ -2722,6 +2745,13 @@ function renderSettings(){
       field('dsurl', 'Change the file to another one', '<input id="f_dsurl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/...">', 'Any file without the same tabs and the same «new code» header is refused, and the switch is logged.') +
       '<button class="ghost" id="dssave">Check and change the source</button>' +
       '<p class="muted" id="dsnote" style="font-size:12px;margin-top:8px"></p>' +
+      '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">' +
+      '<h2 style="margin:0 0 6px">تحديث من ملف إكسل</h2>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">اختر ملف .xlsx من أي درايف تملكه. يُقرأ ويُعرض ما سيتغير قبل أي كتابة، وتُؤخذ نسخة احتياطية أولًا، والبيانات تبقى في ملف جوجل شيت نفسه.</p>' +
+      field('xls', 'رابط ملف الإكسل (.xlsx) على درايف', '<input id="f_xls" dir="ltr" placeholder="https://drive.google.com/file/d/...">') +
+      '<button class="ghost" id="xlsgo">اجلب الملف واعرض التغييرات</button>' +
+      '<p class="muted" id="xlsstatus" style="font-size:12.5px;margin-top:8px"></p>' +
+      '<div id="xlpreview"></div>' +
     '</div>' : '') +
     '<div class="card">' +
       '<h2 style="margin-top:0">The database on the device</h2>' +
@@ -2889,7 +2919,11 @@ function renderSettings(){
   $('xlfile').onchange = function(){
     var f = this.files && this.files[0];
     if (!f) return;
-    var st = $('xlstatus');
+    runExcelImport(f, $('xlstatus'));
+    this.value = '';
+  };
+  function runExcelImport(f, st){
+    st = st || $('xlstatus');
     st.textContent = 'Reading the file…';
     importExcel(f, st).then(function(r){
       var LBL = { name: 'Name', age: 'Age', nationality_id: 'Nationality', governorate: 'Governorate', tumor: 'Tumor', type: 'Type', disease_id: 'Disease', status_id: 'Status' };
@@ -2918,8 +2952,7 @@ function renderSettings(){
           .catch(function(){ st.textContent = 'Uploaded, but refreshing the device copy stopped — press «Refresh» on the home screen'; });
       }).catch(function(e){ st.textContent = 'Upload stopped: ' + ((e && e.message) || 'Error'); });
     }).catch(function(e){ st.textContent = 'Problem in the file: ' + ((e && e.message) || 'Error'); });
-    this.value = '';
-  };
+  }
   $('dbsync').onclick = function(){
     if (!online()) { toast('Refreshing the database needs internet', true); return; }
     $('dbsync').disabled = true;
@@ -2939,7 +2972,8 @@ function renderSettings(){
    أي حقل من أي تبويب، أي فلتر، وأي توليفة تجميع. الحساب كله على النسخة
    المحفوظة على الجهاز، فالاستعلام بيسأل في كل المرضى وكل السجلات وبيشتغل
    بدون نت. النتيجة: عدد + رسم أعمدة + جدول تقاطع + قائمة + تصدير إكسل. */
-var QSTATE = { base: 'patient', filters: [], g1: '', g2: '', cache: null, result: null };
+var QPER = 50;                      // rows a page in the query list
+var QSTATE = { base: 'patient', filters: [], g1: '', g2: '', cache: null, result: null, page: 0 };
 var QKIND = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'Chemotherapy', mdt: 'MDT' };
 var QOPS = [
   { v: '=', l: 'يساوي' }, { v: 'contains', l: 'يحتوي' },
@@ -3182,7 +3216,8 @@ function renderQuery(){
         '<p>' + esc(qFilterText(res.filters)) +
           (res.g1 ? ' · grouped by: ' + esc(qLabel(res.g1)) + (res.g2 ? ' × ' + esc(qLabel(res.g2)) : '') : '') + '</p>' +
         '<p>Count: ' + esc(n) + ' · printed: ' + esc(shown) + ' rows' +
-          (n > shown ? ' (the screen list is the first 200 rows)' : '') + ' · ' + esc(new Date().toLocaleString('en-GB')) + '</p>';
+          (n > shown ? ' (الجدول في الصفحة ' + ((QSTATE.page || 0) + 1) + ' of ' + Math.max(1, Math.ceil(n / QPER)) + '، والملف المصدَّر فيه الكل)' : '') +
+          ' · ' + esc(new Date().toLocaleString('en-GB')) + '</p>';
     }
     printScreen();
   };
@@ -3270,6 +3305,7 @@ function qRun(){
   var groups = QSTATE.g1 ? qGroup(hit, QSTATE.g1, QSTATE.g2) : null;
   // the filters that produced this result are kept WITH it: the export used to read
   // whatever the screen showed later, so a name filter could vanish from the file
+  QSTATE.page = 0;
   QSTATE.result = { total: hit.length, all: QSTATE.cache.length, rows: hit, groups: groups, base: QSTATE.base,
                     filters: JSON.parse(JSON.stringify(QSTATE.filters)), g1: QSTATE.g1, g2: QSTATE.g2,
                     at: new Date().toISOString() };
@@ -3329,16 +3365,28 @@ function qOut(){
   var cols2 = r.base === 'patient'
     ? [['Name', 'name'], ['File number', 'patient_id'], ['Age', 'age'], ['Governorate', 'governorate'], ['Tumor', 'tumor'], ['Type', 'type'], ['Status', 'status_id']]
     : [['Record type', 'kindLabel'], ['Code', 'id'], ['Date', 'date'], ['Patient', 'p_name'], ['Governorate', 'p_gov'], ['Patient tumor', 'p_tumor']];
-  var shown = r.rows.slice(0, 200);
-  h += '<div class="card"><div class="stattitle">List' + (r.rows.length > shown.length ? ' (first 200 of ' + r.rows.length.toLocaleString('en-GB') + ')' : '') + '</div>' +
+  // every result is reachable: fifty rows a page with previous and next
+  var per = QPER, pages = Math.max(1, Math.ceil(r.rows.length / per));
+  var page = Math.min(Math.max(0, QSTATE.page || 0), pages - 1);
+  QSTATE.page = page;
+  var from = page * per, shown = r.rows.slice(from, from + per);
+  var range = r.rows.length ? (' · ' + (from + 1).toLocaleString('en-GB') + '–' + (from + shown.length).toLocaleString('en-GB') + ' من ' + r.rows.length.toLocaleString('en-GB')) : '';
+  h += '<div class="card"><div class="stattitle">List' + range + '</div>' +
     '<div class="stattable"><table><tr>' + cols2.map(function(c){ return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>' +
     shown.map(function(row){
       return '<tr>' + cols2.map(function(c){
         var v = row[c[1]] === undefined || row[c[1]] === null ? '' : String(row[c[1]]);
         return '<td>' + (/^[-\w]+$/.test(v) && /[A-Za-z0-9]/.test(v) ? codeSafe(v) : esc(v)) + '</td>';
       }).join('') + '</tr>';
-    }).join('') + '</table></div></div>';
+    }).join('') + '</table></div>' +
+    (pages > 1 ? '<div class="row" style="justify-content:space-between;margin-top:10px">' +
+      '<button class="ghost" id="q_prev" style="margin:0"' + (page === 0 ? ' disabled' : '') + '>‹ السابق</button>' +
+      '<span class="muted" style="font-size:13px">صفحة ' + (page + 1).toLocaleString('en-GB') + ' of ' + pages.toLocaleString('en-GB') + '</span>' +
+      '<button class="ghost" id="q_next" style="margin:0"' + (page >= pages - 1 ? ' disabled' : '') + '>التالي ›</button>' +
+    '</div>' : '') + '</div>';
   out.innerHTML = h;
+  if ($('q_prev')) $('q_prev').onclick = function(){ QSTATE.page = Math.max(0, (QSTATE.page || 0) - 1); qOut(); };
+  if ($('q_next')) $('q_next').onclick = function(){ QSTATE.page = (QSTATE.page || 0) + 1; qOut(); };
   if ($('q_del')) $('q_del').onclick = function(){
     var ids = [], names = [];
     (r.rows || []).forEach(function(row){
