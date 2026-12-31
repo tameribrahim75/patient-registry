@@ -239,7 +239,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.6 - شاشة الاسم المشابه: افتح الموجود أو احفظ جديدًا - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.7 - شاشة الاسم المشابه: زر واحد لكل حفظ، والعودة للمطابقات - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1127,7 +1127,8 @@ function openLocal(id){
 
 function renderPatient(){
   var p = STATE.patient, r = STATE.records || {surgery:[],pathology:[],chemo:[],mdt:[]};
-  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button>' +
+  var h = '<div class="hdr">' +
+    (STATE.dupBack ? '<button class="link" id="dupreturn">‹ المطابقات</button>' : '<button class="link" id="back">‹ رجوع</button>') +
     '<button class="link" id="pprint" title="طباعة أو حفظ PDF">' + ico('print') + 'طباعة</button>' +
     (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">' + ico('trash') + '</button>' : '') +
     (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
@@ -1163,7 +1164,11 @@ function renderPatient(){
     section('MDT', r.mdt, 'mdt');
 
   $('app').innerHTML = h;
-  $('back').onclick = renderHome;
+  if ($('dupreturn')) $('dupreturn').onclick = function(){
+    var d = STATE.dupBack; STATE.dupBack = null;
+    if (d) showDuplicates(d.hits, d.data, d.proceed); else renderHome();
+  };
+  if ($('back')) $('back').onclick = function(){ STATE.dupBack = null; renderHome(); };
   attachBind();
   if ($('edit')) $('edit').onclick = function(){ renderPatientForm(p); };
   if ($('pprint')) $('pprint').onclick = printScreen;
@@ -1231,9 +1236,15 @@ function section(title, items, kind){
   return h + '</div>';
 }
 
+/* a record waiting for review and a rejected one are not the same thing */
+function stateNote(st){
+  if (st === 'pending') return ' · في انتظار الاعتماد';
+  if (st === 'rejected') return ' · مرفوض';
+  return '';
+}
 function natName(code){
   for (var i=0;i<STATE.nationalities.length;i++) if (natCode(STATE.nationalities[i].code) === code) return STATE.nationalities[i].country;
-  return code || '—';
+  return code ? ('غير معروف (' + code + ')') : '—';
 }
 
 /* ---------------------------------------------------------------- forms */
@@ -1388,7 +1399,7 @@ function renderPatientForm(p){
         if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: سُجّل المريض على الجهاز وسيُرفع تلقائيًا');
         renderHome(); return;
       }
-      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast(roleAtLeast('author') ? ('تم الحفظ · ' + ltr(d.patient.patient_id))
         : ('اتحفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ومش هيظهر في البحث قبل كده'));
@@ -1398,7 +1409,7 @@ function renderPatientForm(p){
       STATE.prefillOriginal = null;
       draftClear();
       openPatient(d.patient.patient_id, true);
-    }).catch(function(e){ $('save').disabled = false; handle(e); });
+    }).catch(function(e){ var sb2 = $('save'); if (sb2) sb2.disabled = false; handle(e); });
     }
   };
 }
@@ -1412,7 +1423,7 @@ function showDuplicates(hits, data, proceed){
       '<b>' + esc(h.name || '') + '</b>' +
       '<span class="muted" style="display:block;font-size:13px">' + ltr(h.patient_id || '') +
       (h.age ? ' · ' + esc(String(h.age)) + ' سنة' : '') +
-      (h.state && h.state !== 'approved' ? ' · في انتظار الاعتماد' : '') + '</span></button>';
+      stateNote(h.state) + '</span></button>';
   }).join('');
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="dupback">‹ رجوع</button><div class="ttl">اسم مشابه</div><span style="width:52px"></span></div>' +
@@ -1425,12 +1436,19 @@ function showDuplicates(hits, data, proceed){
     '</div>';
   $('dupback').onclick = function(){ STATE.prefill = data; renderPatientForm(null); };
   $('dupcancel').onclick = function(){ STATE.prefill = data; renderPatientForm(null); };
-  $('dupnew').onclick = function(){ proceed(); };
+  $('dupnew').onclick = function(){
+    // two taps used to mean two patients: the button is spent on the first one
+    if (this.disabled) return;
+    this.disabled = true; this.textContent = 'جارٍ الحفظ…';
+    try { proceed(); } catch (e) { this.disabled = false; this.textContent = 'احفظ كسجل جديد'; }
+  };
   Array.prototype.forEach.call(document.querySelectorAll('#duplist button[data-dup]'), function(b){
     b.onclick = function(){
       var h = hits[Number(b.getAttribute('data-dup'))];
       if (!h || !h.patient_id) return;
-      draftClear();
+      // the typed values are NOT thrown away: opening a match is a look, and the
+      // user may come straight back to them
+      STATE.dupBack = { hits: hits, data: data, proceed: proceed };
       openPatient(h.patient_id, true);
     };
   });
@@ -1500,14 +1518,14 @@ function renderRecordForm(kind, editing){
     if (editing) data.id = editing.id;
     saveOrQueue(act, data, function(d){
       if (d.queued) { if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: حُفظ السجل على الجهاز وسيُرفع تلقائيًا'); renderPatient(); return; }
-      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast('تم الحفظ · ' + ltr(d.id));
       // the record list on screen is now out of date: fetch it again, always
       STATE.records = null; STATE.recordsFor = null;
       if (again) { renderRecordForm(kind, null); return; }
       openPatient(p.patient_id, true);
-    }).catch(function(e){ $('save').disabled = false; handle(e); });
+    }).catch(function(e){ var sb2 = $('save'); if (sb2) sb2.disabled = false; handle(e); });
   };
 }
 
@@ -1563,9 +1581,9 @@ function renderSumForm(){
     clearErrors(); $('save').disabled = true;
     saveOrQueue('saveSum', { name: $('f_name').value.trim(), code: $('f_code').value }, function(d){
       if (d.queued) { toast('لا يوجد إنترنت: تم الحفظ على الجهاز وسيُرفع تلقائيًا'); renderHome(); return; }
-      if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
+      if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
       toast('تم الحفظ'); renderHome();
-    }).catch(function(e){ $('save').disabled = false; handle(e); });
+    }).catch(function(e){ var sb2 = $('save'); if (sb2) sb2.disabled = false; handle(e); });
   };
 }
 
