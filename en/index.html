@@ -43,6 +43,9 @@
     background:var(--brand);color:#fff;font-weight:600;width:100%;cursor:pointer}
   button:active{background:var(--brand-dark)}
   button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+  /* an Excel action is its mark plus, where needed, the words that say what happens */
+  button.xlsbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+  button.xlsbtn svg{flex:0 0 auto}
   button.link{background:none;color:var(--brand);font-weight:500;padding:8px;width:auto}
   button[disabled]{opacity:.55}
   .bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);
@@ -512,7 +515,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.19.3';
+var VERSION = '1.19.5';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -2413,7 +2416,7 @@ function statCard(title, big, note, chart, extra, cls){
 function renderStats(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Statistics</div>' +
     '<button class="link" id="sp" title="Print or save PDF">' + ico('print') + '</button>' +
-    '<button class="link" id="sx" title="Export Excel">' + ico('download') + '</button></div>' +
+    '<button class="link" id="sx" title="Export Excel" aria-label="Export Excel">' + ICON.xls + '</button></div>' +
     '<div id="statsbody"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = renderHome;
   $('sx').onclick = function(){ exportStats(); };
@@ -2990,9 +2993,9 @@ function renderSettings(){
       '<h2 style="margin-top:0">The database on the device</h2>' +
       '<p class="muted" id="dbinfo">Loading…</p>' +
       '<button class="ghost" id="dbsync">Refresh the database</button>' +
-      (roleAtLeast('author') ? '<button class="ghost" id="xl2" style="margin-top:10px">Export Excel (.xlsx)</button>' : '') +
-      (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">Append to the current data (Excel import)</button>' : '') +
-      (roleAtLeast('administrator') ? '<button class="ghost" id="xlrep" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">Replace the database with an Excel file</button>' : '') +
+      (roleAtLeast('author') ? '<button class="ghost xlsbtn" id="xl2" style="margin-top:10px" title="Export Excel (.xlsx)" aria-label="Export Excel (.xlsx)">' + ICON.xls + 'Export' + '</button>' : '') +
+      (roleAtLeast('editor') ? '<button class="ghost xlsbtn" id="xlin" style="margin-top:10px">' + ICON.xls + 'Append to the current data' + '</button>' : '') +
+      (roleAtLeast('administrator') ? '<button class="ghost xlsbtn" id="xlrep" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">' + ICON.xls + 'Replace the database' + '</button>' : '') +
       '<input type="file" id="xlfile" accept=".xlsx" style="display:none">' +
       '<div id="xlundo"></div>' +
       '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
@@ -3509,7 +3512,7 @@ function renderQuery(){
     '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Free query</div>' +
     '<button class="link" id="qprint" title="Print or save PDF">' + ico('print') + '</button>' +
     (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="De-identified export">' + ico('lock') + 'Without names</button>' : '') +
-    '<button class="link quiet" id="qx" title="Export the result to Excel">' + ico('download') + 'Excel</button></div>' +
+    '<button class="link quiet icohdr" id="qx" title="Export the result to Excel" aria-label="Export the result to Excel">' + ICON.xls + '</button></div>' +
     '<div class="card noprint">' +
       field('q_base', 'Data', '<select id="q_base">' +
         '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +

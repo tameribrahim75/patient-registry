@@ -43,6 +43,9 @@
     background:var(--brand);color:#fff;font-weight:600;width:100%;cursor:pointer}
   button:active{background:var(--brand-dark)}
   button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+  /* an Excel action is its mark plus, where needed, the words that say what happens */
+  button.xlsbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+  button.xlsbtn svg{flex:0 0 auto}
   button.link{background:none;color:var(--brand);font-weight:500;padding:8px;width:auto}
   button[disabled]{opacity:.55}
   .bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);
@@ -512,7 +515,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.19.3';
+var VERSION = '1.19.5';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -2413,7 +2416,7 @@ function statCard(title, big, note, chart, extra, cls){
 function renderStats(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إحصائيات</div>' +
     '<button class="link" id="sp" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
-    '<button class="link" id="sx" title="تصدير إكسل">' + ico('download') + '</button></div>' +
+    '<button class="link" id="sx" title="تصدير إكسل" aria-label="تصدير إكسل">' + ICON.xls + '</button></div>' +
     '<div id="statsbody"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = renderHome;
   $('sx').onclick = function(){ exportStats(); };
@@ -2990,9 +2993,9 @@ function renderSettings(){
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
       '<p class="muted" id="dbinfo">جارِ التحميل…</p>' +
       '<button class="ghost" id="dbsync">تحديث قاعدة البيانات</button>' +
-      (roleAtLeast('author') ? '<button class="ghost" id="xl2" style="margin-top:10px">تصدير إكسل (.xlsx)</button>' : '') +
-      (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">إلحاق بالبيانات الحالية (استيراد إكسل)</button>' : '') +
-      (roleAtLeast('administrator') ? '<button class="ghost" id="xlrep" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">استبدال قاعدة البيانات بملف إكسل</button>' : '') +
+      (roleAtLeast('author') ? '<button class="ghost xlsbtn" id="xl2" style="margin-top:10px" title="تصدير إكسل (.xlsx)" aria-label="تصدير إكسل (.xlsx)">' + ICON.xls + 'تصدير' + '</button>' : '') +
+      (roleAtLeast('editor') ? '<button class="ghost xlsbtn" id="xlin" style="margin-top:10px">' + ICON.xls + 'إلحاق بالبيانات الحالية' + '</button>' : '') +
+      (roleAtLeast('administrator') ? '<button class="ghost xlsbtn" id="xlrep" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">' + ICON.xls + 'استبدال قاعدة البيانات' + '</button>' : '') +
       '<input type="file" id="xlfile" accept=".xlsx" style="display:none">' +
       '<div id="xlundo"></div>' +
       '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
@@ -3509,7 +3512,7 @@ function renderQuery(){
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
     '<button class="link" id="qprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
     (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">' + ico('lock') + 'بدون أسماء</button>' : '') +
-    '<button class="link quiet" id="qx" title="تصدير النتيجة إلى إكسل">' + ico('download') + 'إكسل</button></div>' +
+    '<button class="link quiet icohdr" id="qx" title="تصدير النتيجة إلى إكسل" aria-label="تصدير النتيجة إلى إكسل">' + ICON.xls + '</button></div>' +
     '<div class="card noprint">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
         '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +
