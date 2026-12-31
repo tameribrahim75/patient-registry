@@ -239,7 +239,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.4 - النموذج لا يُستبدل، والرد المتأخر لا ينهي جلسة جديدة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.5 - الجنسية تظهر باسم الدولة في الإحصائيات والتصدير - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1689,7 +1689,8 @@ function statsData(){
   d.ages = tally(P, function(p){ return ageBand(p.age); });
   d.tumor = tally(P, function(p){ return p.tumor; });
   d.type = tally(P, function(p){ return p.type; });
-  d.nat = tally(P, function(p){ return p.nationality_id; });
+  // the sheet stores a code (-N01); every screen shows the country it means
+  d.nat = tally(P, function(p){ return p.nationality_id ? natName(p.nationality_id) : ''; });
   d.gov = tally(P, function(p){ return p.governorate; });
   d.disease = tally(P, function(p){ return p.disease_id; });
   d.status = tally(P, function(p){ return p.status_id; });
@@ -1717,7 +1718,7 @@ function statsData(){
   var topNat = pairs(d.nat, 6).map(function(x){ return x[0]; });
   d.crossNatTumor = topNat.map(function(n){
     var row = { label: n, cells: {} };
-    P.forEach(function(p){ if (p.nationality_id === n) { var t = p.tumor || 'غير مسجل'; row.cells[t] = (row.cells[t] || 0) + 1; } });
+    P.forEach(function(p){ if (natName(p.nationality_id) === n) { var t = p.tumor || 'غير مسجل'; row.cells[t] = (row.cells[t] || 0) + 1; } });
     return row;
   });
   d.crossFreqTumor = topTumors.map(function(t){
@@ -1946,7 +1947,7 @@ function exportExcel(btn){
     recs.forEach(function(x){ if (byKind[x.kind]) byKind[x.kind].push(x); });
     var sheets = [
       { name: 'المرضى', rows: [['الاسم', 'السن', 'الرقم المختصر', 'رقم الملف', 'الجنسية', 'المحافظة', 'الورم', 'النوع', 'المرض', 'الحالة']].concat(
-        patients.map(function(p){ return [p.name, p.age === '' || p.age == null ? '' : Number(p.age), p.short_no, p.patient_id, p.nationality_id, p.governorate || '', p.tumor, p.type, p.disease_id, p.status_id]; })) },
+        patients.map(function(p){ return [p.name, p.age === '' || p.age == null ? '' : Number(p.age), p.short_no, p.patient_id, p.nationality_id ? natName(p.nationality_id) : '', p.governorate || '', p.tumor, p.type, p.disease_id, p.status_id]; })) },
       { name: 'العمليات', rows: [['التاريخ', 'رقم الملف', 'كود العملية', 'ملاحظات']].concat(
         byKind.surgery.map(function(x){ return [x.date || '', x.patient_id, x.id, x.notes || '']; })) },
       { name: 'الباثولوجي', rows: [['رقم الملف', 'الكود', 'الورم', 'النوع', 'المعمل', 'ملاحظات']].concat(
