@@ -215,7 +215,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.6 - بيانات بحثية: الجنس وتاريخ التشخيص وTNM والدرجة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.7 - إصلاحات المراجعة الخامسة: الطابور والحفظ مرة واحدة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -379,6 +379,7 @@ function renderQueue(){
       // the form opens with what was typed; saving drops the queued copy
       STATE.prefill = it.payload.patient;
       STATE.queueEditId = it.id;
+      STATE.prefillOriginal = it.payload.original_id || null;
       renderPatientForm(null);
     };
   });
@@ -1064,7 +1065,10 @@ function natName(code){
 
 /* ---------------------------------------------------------------- forms */
 function renderPatientForm(p){
-  var isNew = !p;
+  // a queued EDIT of an existing patient must keep its identity: opening it as a
+  // new patient created a second patient and lost the original_id
+  var queuedOriginal = STATE.prefillOriginal || null;
+  var isNew = !p && !queuedOriginal;
   var n = STATE.next || {};
   // A new patient leaves both numbers empty so the server assigns them. Offline
   // the device cannot know the next number, and two offline entries used to take
@@ -1116,7 +1120,16 @@ function renderPatientForm(p){
     '</details>' +
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
-  $('back').onclick = function(){ if (isNew) renderHome(); else renderPatient(); };
+  $('back').onclick = function(){
+    // leaving the form drops the queued link, otherwise the NEXT save would delete
+    // the old queued item as if it had just been uploaded
+    if (STATE.queueEditId) {
+      STATE.queueEditId = null; STATE.prefill = null; STATE.prefillOriginal = null;
+      renderQueue(); return;
+    }
+    if (isNew) { STATE.prefill = null; renderHome(); }
+    else renderPatient();
+  };
   bindSaveKeys('save');
   $('save').onclick = function(){
     var data = {};
@@ -1148,6 +1161,7 @@ function renderPatientForm(p){
     function doSave(){
     var payload = { patient: data };
     if (!isNew && STATE.patient) payload.original_id = STATE.patient.patient_id;
+    else if (queuedOriginal) payload.original_id = queuedOriginal;
     saveOrQueue('savePatient', payload, function(d){
       if (d.queued) {
         if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: سُجّل المريض على الجهاز وسيُرفع تلقائيًا');
@@ -1160,6 +1174,7 @@ function renderPatientForm(p){
       STATE.patient = d.patient;
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       if (STATE.queueEditId) { dropFromQueue(STATE.queueEditId); STATE.queueEditId = null; }
+      STATE.prefillOriginal = null;
       openPatient(d.patient.patient_id, true);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
     }
