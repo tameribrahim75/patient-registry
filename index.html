@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.16 - حارس المرفقات، الخروج، جداول التقاطع، حذف المجموعة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.17 - إصلاحات مراجعة الحزمة ١٤ - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1798,7 +1798,9 @@ function statsData(){
   d.gov = tally(P, function(p){ return p.governorate; });
   d.disease = tally(P, function(p){ return p.disease_id; });
   d.status = tally(P, function(p){ return p.status_id; });
-  d.recsByKind = tally(R, function(r){ return r.kind || 'غير معروف'; });
+  // the bars are read by people: «surgery» and «pathology» are internal keys
+  var KIND_AR = { surgery: 'عملية جراحية', pathology: 'باثولوجي', chemo: 'كيماوي', mdt: 'MDT' };
+  d.recsByKind = tally(R, function(r){ return KIND_AR[r.kind] || 'غير معروف'; });
   d.recsByMonth = tally(R, function(r){ var s = String(r.date || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(s) ? s : 'بلا تاريخ'; });
   // cross tables
   var topTumors = pairs(d.tumor, 6).map(function(x){ return x[0]; });
