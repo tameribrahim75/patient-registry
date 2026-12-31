@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.13 - إصلاحات مراجعة كلود: شاشة الاسم المشابه، الأدوار، الطباعة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.14 - منع تكرار سجل المريض، حذف المجموعة محكم، الأدوار والطباعة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1539,11 +1539,32 @@ function renderRecordForm(kind, editing){
     ['date','tumor','type','lab','seq','notes'].forEach(function(k){
       var e = $('f_' + k); if (e) data.data[k] = e.value.trim();
     });
-    clearErrors(); $('save').disabled = true;
+    clearErrors();
     var act = editing ? 'updateRecord' : 'saveRecord';
     if (editing) data.id = editing.id;
+    // A patient is registered once. A second row of the same kind is a duplicate
+    // registration, not a visit, so it is never written silently: the warning names
+    // what is already there, and the server refuses the row without allow_dup.
+    if (!editing) {
+      var have = (STATE.records && STATE.records[kind]) || [];
+      if (have.length) {
+        var seen = have.map(function(x){ return 'صف ' + (x.row || '?') + ' · ' + (x.id || ''); }).join('\n');
+        if (!confirm('المريض ده مسجل عنده سجل ' + titles[kind] + ' بالفعل:\n\n' + seen +
+                     '\n\nوالسجل المفروض يتسجل مرة واحدة. أضيف سجل جديد برضه؟')) return;
+        data.allow_dup = true;
+      }
+    }
+    $('save').disabled = true;
+    post();
+    function post(){
     saveOrQueue(act, data, function(d){
       if (d.queued) { if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: حُفظ السجل على الجهاز وسيُرفع تلقائيًا'); renderPatient(); return; }
+      if (d.dup) {                       // the device copy was behind the sheet: ask, then resend
+        var list = (d.existing || []).map(function(x){ return 'صف ' + x.row + (x.id ? ' · ' + x.id : ''); }).join('\n');
+        if (confirm('السجل فيه سجل ' + titles[kind] + ' للمريض ده بالفعل:\n\n' + list +
+                    '\n\nأضيف سجل جديد برضه؟')) { data.allow_dup = true; post(); return; }
+        var sb0 = $('save'); if (sb0) sb0.disabled = false; return;
+      }
       if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast('تم الحفظ · ' + ltr(d.id));
@@ -1553,6 +1574,7 @@ function renderRecordForm(kind, editing){
       if (again) { renderRecordForm(kind, null); return; }
       openPatient(p.patient_id, true);
     }).catch(function(e){ var sb2 = $('save'); if (sb2) sb2.disabled = false; handle(e); });
+    }
   };
 }
 
@@ -2910,7 +2932,10 @@ function qOut(){
     '<div class="statbig">' + r.total.toLocaleString('ar-EG') + '</div>' +
     '<div class="statnote">من إجمالي ' + r.all.toLocaleString('ar-EG') + ' · ' + esc(qFilterText()) +
       (g1 ? ' · تجميع: ' + esc(qLabel(g1)) + (g2 ? ' × ' + esc(qLabel(g2)) : '') : '') + '</div>' +
-    (roleAtLeast('administrator') && r.total && QSTATE.filters.length ? '<button class="ghost" id="q_del" style="margin-top:10px">حذف المجموعة (نقل للمحذوفين)</button>' : '') +
+    (roleAtLeast('administrator') && r.total && QSTATE.filters.length && r.base === 'patient' && r.total <= 100
+      ? '<button class="ghost" id="q_del" style="margin-top:10px">حذف المجموعة (نقل للمحذوفين)</button>' : '') +
+    (roleAtLeast('administrator') && r.total > 100 && QSTATE.filters.length
+      ? '<p class="muted" style="font-size:13px;margin-top:10px">الحذف الجماعي يعمل حتى ١٠٠ مريض في المرة — ضيّق الفلتر.</p>' : '') +
     '</div>';
 
 
@@ -2960,7 +2985,7 @@ function qOut(){
     var typed = prompt('ستنتقل ' + ids.length + ' مريض وسجلاتهم إلى «المحذوفون»:\n\n' + names.join('\n') +
                        (ids.length > names.length ? '\n…' : '') + '\n\nاكتب العدد ' + ids.length + ' للتأكيد:');
     if (String(typed || '').trim() !== String(ids.length)) { toast('لم يتأكد الحذف', true); return; }
-    call('deleteGroup', { ids: ids, filters: QSTATE.filters }).then(function(d){
+    call('deleteGroup', { ids: ids, filters: QSTATE.filters, total: (r.total != null ? r.total : ids.length) }).then(function(d){
       toast('نُقلوا: ' + (d && d.deleted || 0) + ' مريض');
       QSTATE.result = null; qOut(); syncAll().catch(function(){});
     }).catch(handle);
