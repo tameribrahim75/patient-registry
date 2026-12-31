@@ -2418,9 +2418,10 @@ function renderQuery(){
       var res = QSTATE.result || {};
       var n = res.total != null ? res.total : (res.rows || []).length;
       var shown = Math.min(200, (res.rows || []).length);
+      // the filters that produced the result, not whatever the screen shows now
       h.innerHTML = '<h2>سجل المرضى — بيان استعلام</h2>' +
-        '<p>' + esc(qFilterText()) +
-          (QSTATE.g1 ? ' · تجميع: ' + esc(qLabel(QSTATE.g1)) + (QSTATE.g2 ? ' × ' + esc(qLabel(QSTATE.g2)) : '') : '') + '</p>' +
+        '<p>' + esc(qFilterText(res.filters)) +
+          (res.g1 ? ' · تجميع: ' + esc(qLabel(res.g1)) + (res.g2 ? ' × ' + esc(qLabel(res.g2)) : '') : '') + '</p>' +
         '<p>العدد: ' + esc(n) + ' · المطبوع: ' + esc(shown) + ' صفًا' +
           (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
     }
