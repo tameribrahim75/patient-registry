@@ -88,8 +88,14 @@
     pointer-events:none;text-align:center}
   .toast.show{opacity:1;transform:none}
   .toast.bad{background:#7c2d12}
-  .hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
-  .hdr .ttl{font-size:19px;font-weight:700}
+  .hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+  /* on a 390px phone the title used to break into two lines and push the buttons
+     into it: the title keeps one line and gives way, the buttons keep their size */
+  .hdr .ttl{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+  .hdr button.link{flex:0 0 auto;white-space:nowrap}
+  /* the three query actions share one row: equal widths, so «حفظ الاستعلام» wraps
+     the same way as its neighbours instead of standing taller than them */
+  #q_run,#q_save,#q_saved{flex:1 1 0;min-width:0}
   .muted{color:var(--muted-strong);font-size:14px}
   .center{text-align:center}
   .pad{padding:8px 0}
@@ -242,7 +248,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.18 - سجل واحد لكل مريض بلا استثناء، الخروج والسجلات المعلّقة، جداول التقاطع - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.19 - ترويسة الشاشة وأزرار الاستعلام على ٣٩٠ بكسل - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
