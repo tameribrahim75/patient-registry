@@ -153,7 +153,7 @@
   /* the brand mark: one fixed place at the bottom of every screen, the same spot the
      opening page shows it in. It never moves with the length of the page. */
   #brandfoot{position:fixed;left:0;right:0;bottom:0;z-index:95;max-width:none;
-    background:linear-gradient(to top,var(--bg) 62%,transparent);pointer-events:none}
+    background:var(--bg);pointer-events:none}
   #brandfoot .splashFoot{padding:10px 0 8px}
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
@@ -450,7 +450,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.16.0';
+var VERSION = '1.16.1';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
