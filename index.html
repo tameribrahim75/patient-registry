@@ -157,6 +157,7 @@
   .swatches input[type=color]{width:100%;height:44px;padding:2px;border-radius:10px;border:1px solid var(--line);background:#fff}
   .swatchCol{flex:1}
   .printhead .printlogo{height:38px;max-width:130px;object-fit:contain;display:block;margin:0 4mm 4px 0}
+  .printbrand{display:none}
   /* the printer asks first: theme colours on paper, or plain black on white */
   .printpick{position:fixed;inset:0;background:rgba(12,20,33,.45);display:flex;align-items:flex-end;
     justify-content:center;z-index:60;padding:14px}
@@ -188,6 +189,10 @@
   body.pcolor .badge.pend{background:#fdf1de !important;color:#8a4b00 !important;border-color:#f0d8ae !important}
   body.pcolor .badge.rej{background:#fbe9e2 !important;color:#8c2f12 !important;border-color:#efc6b8 !important}
   .printhead p{margin:2px 0 0;font-size:11px;color:#4b5b70}
+  .printbrand{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;
+    padding-top:8px;border-top:1px solid #9aa7b8;font-size:11px;color:#4b5b70 !important}
+  .printbrand img{height:18px;display:block}
+  body.pcolor .printbrand{border-top-color:var(--brand) !important}
   body{background:#fff !important}
   .hdr,.bar,.tabs,.toast,.warnbox,.spin,.attachcard,.attachup,#pattach,.delrec,.link.quiet{display:none !important}
   /* buttons, fields and the queue badge are screen furniture: never on paper */
@@ -308,9 +313,18 @@ function printOrgHead(){
   return (logos.length ? '<img class="printlogo" src="' + logos[0] + '" alt="">' : '') +
          (i.org_name ? '<h2>' + esc(i.org_name) + '</h2>' : '');
 }
-function printCreditLine(){
-  var i = STATE.identity || {};
-  return i.credit ? '<p>' + esc(i.credit) + '</p>' : '';
+/* Thraksat's own mark is part of the product, not a setting: it is written here in
+   the code, it cannot be edited or removed from the app, and it goes on every
+   printed page beside the organisation's own identity. */
+function printBrandBlock(){
+  return '<div class="printbrand"><img src="' + LOGO_B64 + '" alt="Thraksat">' +
+         '<span>Created by Thraksat</span></div>';
+}
+function ensurePrintBrand(){
+  try {
+    var app = $('app');
+    if (app && !app.querySelector('.printbrand')) app.appendChild(el(printBrandBlock()));
+  } catch (e) {}
 }
 /* shrink a picked logo on the device: a phone photo of a letterhead is megabytes,
    and a cell holds 50,000 characters */
@@ -371,7 +385,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.9.1 - سطر التشغيل الأول - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.10.0 - مصدر البيانات واللغة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -470,7 +484,7 @@ function retryQueue(){
   for (var i = 0; i < q.length; i++) q[i].status = 'pending';
   writeQueue(q); updateQueueBadge();
   toast('جارِ إعادة المحاولة…');
-  syncQueue().then(function(n){ if (n) toast('تم رفع ' + n + ' سجل'); }).catch(function(){});
+  syncQueue().then(function(n){ if (n) toast('رُفع ' + n + ' سجل'); }).catch(function(){});
 }
 var SYNCING = false;
 function syncQueue(){
@@ -516,7 +530,7 @@ function syncQueue(){
     });
   }, Promise.resolve()).then(function(){
     SYNCING = false;
-    if (done) toast('تم رفع ' + done + ' سجل من الذي سُجّل دون اتصال');
+    if (done) toast('رُفع ' + done + ' سجل مما سُجّل دون اتصال');
     if (refused) toast(refused + ' سجل لم يُرفع — افتح «في الانتظار» لمراجعة السبب', true);
     updateQueueBadge();
     return done;
@@ -665,7 +679,7 @@ function recoverUnsaved(){
     if (left.length) localStorage.setItem('pr_unsaved', JSON.stringify(left));
     else localStorage.removeItem('pr_unsaved');
   } catch (e) {}
-  if (back) toast('رجّعت ' + back + ' سجل لم يُحفظ قبل تسجيل الدخول إلى قائمة الانتظار');
+  if (back) toast('أرجعت ' + back + ' سجل لم يُحفظ قبل تسجيل الدخول، إلى قائمة الانتظار');
   window.__holdForm = false;
 }
 
@@ -701,8 +715,8 @@ function sessionExpired(suspended){
   try { var sb = document.getElementById('signinbar'); if (sb) sb.remove(); } catch (e) {}
   document.body.style.paddingBottom = '';
   var msg = suspended
-    ? 'تم إيقاف هذا الحساب. مسحت نسخة البيانات من هذا الجهاز. راجع المدير.'
-    : 'انتهت الجلسة ومسحت نسخة البيانات من هذا الجهاز. ادخل من جديد لتعود، وكل ما لم يُرفع محفوظ.';
+    ? 'تم إيقاف هذا الحساب. مُسحت نسخة البيانات من هذا الجهاز. راجع المدير.'
+    : 'انتهت الجلسة ومُسحت نسخة البيانات من هذا الجهاز. ادخل من جديد لتعود، وكل ما لم يُرفع محفوظ.';
   try { sessionStorage.setItem('pr_notice', msg); } catch (e) {}
   // a reload is the only way to be sure nothing of the old copy is left in memory
   setTimeout(function(){ try { location.reload(); } catch (e) { renderGate(msg); } }, 900);
@@ -1031,7 +1045,7 @@ function printColourChoice(done){
   if (old) old.remove();
   var box = el('<div class="printpick" id="ppick"><div class="ppcard">' +
     '<h2 style="margin:0 0 4px">ألوان الطباعة</h2>' +
-    '<p class="muted" style="margin:0 0 8px;font-size:13px">الورق يخرج أبيض وأسود إلا لو اخترت ألوان الجهة. الاختيار بيتفضل محفوظ على الجهاز.</p>' +
+    '<p class="muted" style="margin:0 0 8px;font-size:13px">الورق يخرج أبيض وأسود إلا إذا اخترت ألوان الجهة. ويبقى الاختيار محفوظًا على الجهاز.</p>' +
     (sw.length ? '<div class="swatchline">' + sw.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
     '<button id="ppColor">بألوان الجهة</button>' +
     '<button class="ghost" id="ppPlain" style="margin-top:10px">أبيض وأسود (توفير الحبر)' + (last === 'plain' ? ' — آخر اختيار' : '') + '</button>' +
@@ -1058,12 +1072,12 @@ function printScreen(){
       var t = (document.querySelector('.ttl') || {}).textContent || 'سجل المرضى';
       head.innerHTML = printOrgHead() +
         '<h2>' + esc(t) + '</h2>' +
-        '<p>' + esc(new Date().toLocaleString('ar-EG')) + ' · ' + esc(BUILD) + '</p>' +
-        printCreditLine();
+        '<p>' + esc(new Date().toLocaleString('ar-EG')) + ' · ' + esc(BUILD) + '</p>';
       var app = $('app');
       if (app) app.insertBefore(head, app.firstChild);
     }
   } catch (e) {}
+  ensurePrintBrand();
   printColourChoice(function(){ setTimeout(function(){ window.print(); }, 80); });
 }
 
@@ -1077,6 +1091,7 @@ function renderGate(msg){
     '<div class="orgbrand">' + orgBrandHtml() + '</div>' +
     '<h1 class="center">سجل المرضى</h1>' +
     '<p class="sub center">أدخل كود الدخول</p>' +
+    '<p class="center" style="margin:-6px 0 12px"><a class="link" id="lang" href="__LANG_HREF__" hreflang="en" style="font-size:14px">__LANG_LABEL__</a></p>' +
     '<div class="card">' +
       '<div class="field"><input id="code" type="tel" inputmode="numeric" autocomplete="off" ' +
         'placeholder="••••••" style="text-align:center;font-size:26px;letter-spacing:8px"></div>' +
@@ -1093,7 +1108,7 @@ function renderGate(msg){
       setSession(d); recoverUnsaved(); boot();
     }).catch(function(e){
       $('go').disabled = false; $('go').textContent = 'دخول';
-      $('gateErr').textContent = e.message || 'الكود غلط';
+      $('gateErr').textContent = e.message || 'الكود غير صحيح';
     });
   };
   $('code').onkeydown = function(e){ if (e.key === 'Enter') $('go').click(); };
@@ -1116,7 +1131,7 @@ function renderSetup(){
     '<p class="muted center">تظهر هذه الشاشة مرة واحدة فقط. بعد ذلك يكون الفتح بكود الدخول.</p>';
   $('sgo').onclick = function(){
     var a = ($('c1').value||'').replace(/\s/g,''), b = ($('c2').value||'').replace(/\s/g,'');
-    if (!/^\d{8,12}$/.test(a)) { $('sErr').textContent = 'الكود لازم ٨ أرقام على الأقل'; return; }
+    if (!/^\d{8,12}$/.test(a)) { $('sErr').textContent = 'يجب أن يكون الكود ٨ أرقام على الأقل'; return; }
     if (a !== b) { $('sErr').textContent = 'الكودان غير متطابقين'; return; }
     $('sgo').disabled = true;
     var secret = ($('c3') && $('c3').value || '').replace(/\s/g, '');
@@ -1140,6 +1155,7 @@ function renderHome(){
   $('app').innerHTML =
     '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
       '<button class="link" id="sync" title="تحديث البيانات">' + ico('refresh') + 'تحديث</button>' +
+      '<a class="link" id="lang" href="__LANG_HREF__" hreflang="en" title="Language" style="font-weight:600">__LANG_LABEL__</a>' +
       (roleAtLeast('administrator')
         ? '<button class="link" id="gear" title="الإعدادات">' + ico('gear') + 'إعدادات</button>'
         : '<button class="link" id="out" title="خروج">خروج</button>') + '</div>' +
@@ -1159,7 +1175,7 @@ function renderHome(){
     '</div>' +
     '<div id="results"></div>' +
     (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
-    '<div style="text-align:center;margin-top:14px"><button class="link" id="guide">دليل الاستخدام وتعليمات العمل</button></div>';
+    (roleAtLeast('administrator') ? '<div style="text-align:center;margin-top:14px"><button class="link" id="guide">دليل الاستخدام وتعليمات العمل</button></div>' : '');
 
   if ($('gear')) $('gear').onclick = renderSettings;
   if ($('out')) $('out').onclick = logoutFlow;
@@ -1184,7 +1200,7 @@ function renderHome(){
   if ($('xlsx')) $('xlsx').onclick = function(){ exportExcel($('xlsx')); };
   $('stats').onclick = function(){ renderStats(); };
   $('qry').onclick = renderQuery;
-  $('guide').onclick = renderGuide;
+  if ($('guide')) $('guide').onclick = renderGuide;
   if ($('sumBtn')) $('sumBtn').onclick = renderSumForm;
 
   var q = $('q');
@@ -1395,9 +1411,9 @@ function bindRecordDelete(){
       var kind = b.getAttribute('data-kind'), id = b.getAttribute('data-id');
       var tab = { surgery: 'Surgery', pathology: 'Pathology', chemo: 'chemotherapy', mdt: 'MDT' }[kind];
       if (!tab || !id) return;
-      if (!confirm('حذف السجل ' + id + '؟ هينتقل لـ«المحذوفون» ويمكن استرجاعه.')) return;
+      if (!confirm('حذف السجل ' + id + '؟ سينتقل إلى «المحذوفون» ويمكن استرجاعه.')) return;
       call('deleteRecord', { tab: tab, id: id }).then(function(){
-        toast('اتحذف · ' + id + ' (يمكن استرجاعه من ⚙︎ ← المحذوفون)');
+        toast('حُذف · ' + id + ' (يمكن استرجاعه من ⚙︎ ← المحذوفون)');
         if (STATE.patient) { STATE.records = null; STATE.recordsFor = null; openPatient(STATE.patient.patient_id); }
       }).catch(handle);
     };
@@ -1489,7 +1505,7 @@ function askDupDraft(){
   STATE.dupBack = null;
   var d = draftRead();
   if (!d || !d.name) return;
-  if (confirm('كنت بدأت تسجّل مريضًا جديدًا:\n\n' + d.name + '\n\nأمسح البيانات دي؟')) draftClear();
+  if (confirm('كنت قد بدأت تسجيل مريض جديد:\n\n' + d.name + '\n\nهل تريد محو هذه البيانات؟')) draftClear();
 }
 
 function renderPatientForm(p){
@@ -1511,7 +1527,7 @@ function renderPatientForm(p){
   if (!p && !STATE.prefillOriginal && !STATE.prefill && !v.name) {
     var draft = draftRead();
     if (draft && draft.name) {
-      if (confirm('فيه مسودة مريض لم تُحفظ:\n\n' + draft.name + '\n\nتكمّل فيها؟')) v = draft;
+      if (confirm('هناك مسودة مريض لم تُحفظ:\n\n' + draft.name + '\n\nهل تريد الإكمال فيها؟')) v = draft;
       else draftClear();
     }
   }
@@ -1584,8 +1600,8 @@ function renderPatientForm(p){
     }
     if (isNew) {
       var nameNow = ($('f_name') && $('f_name').value || '').trim();
-      if (nameNow && !confirm('فيه بيانات لم تُحفظ. تسيبها كمسودة ترجعلها بعدين؟')) draftClear();
-      else if (nameNow) toast('محفوظة كمسودة — هتلاقيها لما تفتح «مريض جديد»');
+      if (nameNow && !confirm('هناك بيانات لم تُحفظ. أتتركها كمسودة للعودة إليها لاحقًا؟')) draftClear();
+      else if (nameNow) toast('محفوظة كمسودة — ستجدها عند فتح «مريض جديد»');
       STATE.prefill = null; renderHome();
     }
     else renderPatient();
@@ -1630,7 +1646,7 @@ function renderPatientForm(p){
       if (!d.saved) { saveFailBack(data, d.errors, isNew); return; }
       STATE.next = d.next || STATE.next;
       toast(roleAtLeast('author') ? ('تم الحفظ · ' + ltr(d.patient.patient_id))
-        : ('اتحفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ومش هيظهر في البحث قبل كده'));
+        : ('حُفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ولن يظهر في البحث قبل ذلك'));
       STATE.patient = d.patient;
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       if (STATE.queueEditId) { dropFromQueue(STATE.queueEditId); STATE.queueEditId = null; }
@@ -1656,9 +1672,9 @@ function showDuplicates(hits, data, proceed){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="dupback">‹ رجوع</button><div class="ttl">اسم مشابه</div><span style="width:52px"></span></div>' +
     '<div class="card">' +
-      '<p style="margin:0 0 6px">فيه ' + hits.length + ' مريض بالاسم ده أو قريب منه في السجل:</p>' +
+      '<p style="margin:0 0 6px">هناك ' + hits.length + ' مريض بهذا الاسم أو قريب منه في السجل:</p>' +
       '<div id="duplist">' + rows + '</div>' +
-      '<p class="muted" style="font-size:13px;margin:12px 0 0">لو ده نفس المريض، افتحه وسجّل عليه بدل ما تعمل ملف جديد. ولو شخص مختلف فعلًا، احفظه كسجل جديد.</p>' +
+      '<p class="muted" style="font-size:13px;margin:12px 0 0">إن كان هذا هو المريض نفسه، افتحه وسجّل عليه بدل إنشاء ملف جديد. وإن كان شخصًا مختلفًا فعلًا، احفظه كسجل جديد.</p>' +
       '<button id="dupnew" style="margin-top:12px">احفظ كسجل جديد</button>' +
       '<button class="ghost" id="dupcancel" style="margin-top:8px">رجوع للتعديل</button>' +
     '</div>';
@@ -1755,8 +1771,8 @@ function renderRecordForm(kind, editing){
       });
       if (have.length) {
         var seen = have.map(function(x){ return 'صف ' + (x.row || '?') + ' · ' + (x.id || ''); }).join('\n');
-        alert('المريض ده مسجل عنده سجل ' + titles[kind] + ' بالفعل:\n\n' + seen +
-              '\n\nالمريض بيتسجل مرة واحدة وله رقم يونيك — مفيش زيارات ولا دورات، فمش هينفع سجل تاني.\nافتح السجل الموجود وعدّله.');
+        alert('المريض مسجل لديه سجل ' + titles[kind] + ' بالفعل:\n\n' + seen +
+              '\n\nالمريض يُسجَّل مرة واحدة وله رقم فريد — لا زيارات ولا دورات، فلا يمكن إضافة سجل آخر.\nافتح السجل الموجود وعدّله.');
         return;
       }
     }
@@ -1767,8 +1783,8 @@ function renderRecordForm(kind, editing){
       if (d.queued) { if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: حُفظ السجل على الجهاز وسيُرفع تلقائيًا'); renderPatient(); return; }
       if (d.dup) {                       // the device copy was behind the sheet
         var list = (d.existing || []).map(function(x){ return 'صف ' + x.row + (x.id ? ' · ' + x.id : ''); }).join('\n');
-        alert('السجل فيه سجل ' + titles[kind] + ' للمريض ده بالفعل:\n\n' + list +
-              '\n\nمفيش زيارات ولا دورات: المريض بيتسجل مرة واحدة. لم يُضف شيء.');
+        alert('السجل فيه سجل ' + titles[kind] + ' لهذا المريض بالفعل:\n\n' + list +
+              '\n\nلا زيارات ولا دورات: المريض يُسجَّل مرة واحدة. لم يُضف شيء.');
         var sb0 = $('save'); if (sb0) sb0.disabled = false; return;
       }
       if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
@@ -2091,7 +2107,7 @@ function migrateAll(){
   // The transfer covers the data tabs only: _users, _deleted, _attachments and
   // _config stay behind, and the research-code key lives in the script properties,
   // so codes would silently change. Half a registry is worse than none.
-  toast('النقل لسه غير جاهز — استخدم النسخة الاحتياطية', true);
+  toast('النقل لم يكتمل بعد — استخدم النسخة الاحتياطية', true);
   return;
   var url = (($('f_home') && $('f_home').value) || '').trim();
   var code = (($('f_migcode') && $('f_migcode').value) || '').trim();
@@ -2117,11 +2133,11 @@ function migrateAll(){
           var offset = 0;
           function page(){
             return call('migrationExport', { tab: tab, offset: offset, limit: 200 }).then(function(ex){
-              if (!ex) throw new Error('تعذّر قراءة ' + tab);
+              if (!ex) throw new Error('تعذّرت قراءة ' + tab);
               var rows = ex.rows || [];
               if (!rows.length) { total.tabs[tab] = ex.total; return; }
               return migPost_(url, 'rawImport', { tab: tab, rows: rows, requestId: 'mig-' + tab + '-' + offset }, tToken).then(function(im){
-                if (!im || !im.ok) throw new Error('تعذّر الكتابة في ' + tab + ': ' + ((im && im.message) || ''));
+                if (!im || !im.ok) throw new Error('تعذّرت الكتابة في ' + tab + ': ' + ((im && im.message) || ''));
                 total.sent += im.data.written; total.skipped += im.data.skipped;
                 offset += rows.length;
                 if (offset < ex.total) return page();
@@ -2501,7 +2517,7 @@ function runImport(fresh, updates, statusEl){
     return updChunks.reduce(function(p, chunk){
       return p.then(function(){
         idx++;
-        say('يعدّل ' + Math.min(idx * size, updates.length) + ' من ' + updates.length + '…');
+        say('يعدل ' + Math.min(idx * size, updates.length) + ' من ' + updates.length + '…');
         return call('importPatients', { updates: chunk }).then(function(d){
           updated += d.updated || 0;
         });
@@ -2518,10 +2534,45 @@ function dbInfo(){
   Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
     var when = at ? at.toLocaleString('ar-EG') : 'لم يكتمل التحميل بعد';
     var t = 'على الجهاز: ' + r[0].length + ' مريض و' + r[1].length + ' سجل · آخر تحديث: ' + when;
-    if (pendingCount()) t += ' · ' + pendingCount() + ' تغيير مستني الرفع';
+    if (pendingCount()) t += ' · ' + pendingCount() + ' تغيير في انتظار الرفع';
     var el = $('dbinfo'); if (el) el.textContent = t;
   }).catch(function(){});
 }
+/* ---- where the data lives: show it, open it, or point the app elsewhere --- */
+function bindDataSource(){
+  var info = null;
+  function draw(d){
+    info = d;
+    var box = $('dsinfo');
+    if (!box || !d) return;
+    box.innerHTML = '<b>' + esc(d.name || '—') + '</b><br>' +
+      'التبويبات: ' + esc(String((d.tabs || []).length)) +
+      ' · صفوف المرضى: ' + esc(String(d.last_row || 0)) +
+      ' · أعمدة «new code»: ' + esc(String(d.columns || 0)) + ' من ' + esc(String(d.expected_columns || 0)) +
+      ((d.missing || []).length ? '<br><span style="color:var(--warn)">تبويبات ناقصة: ' + esc(d.missing.join('، ')) + '</span>' : '');
+  }
+  call('dataSource', {}).then(draw).catch(handle);
+  $('dsopen').onclick = function(){
+    var url = info && info.url;
+    if (!url) { toast('لم يصل رابط الملف بعد', true); return; }
+    window.open(url, '_blank', 'noopener');
+  };
+  $('dssave').onclick = function(){
+    var v = ($('f_dsurl').value || '').trim();
+    if (!v) { toast('الصق رابط الملف أولًا', true); return; }
+    if (!confirm('تغيير مصدر البيانات إلى الملف الآخر؟\n\nلن يُحذف شيء من الملف الحالي، والتطبيق سيكتب في الملف الجديد بعد التغيير.')) return;
+    var b = $('dssave'); b.disabled = true;
+    call('setDataSource', { sheet_id: v }).then(function(d){
+      b.disabled = false;
+      draw(d);
+      $('f_dsurl').value = '';
+      if ($('dsnote')) $('dsnote').textContent = 'تم التغيير — التطبيق يقرأ ويكتب في الملف الجديد الآن.';
+      toast('تم تغيير مصدر البيانات');
+      syncAll().catch(function(){});
+    }).catch(function(e){ b.disabled = false; handle(e); });
+  };
+}
+
 /* ---- identity card: pick, preview, save (stage 16) ----------------------- */
 var ID_DEFAULT = { pri: '#0f5c8c', drk: '#0a4468', acc: '#a83c15' };
 function logoSlotsHtml(){
@@ -2543,7 +2594,6 @@ function bindIdentityCard(){
   STATE.idLogos = (idn.logos || ['', '', '']).slice(0, 3);
   while (STATE.idLogos.length < 3) STATE.idLogos.push('');
   if ($('f_org')) $('f_org').value = idn.org_name || '';
-  if ($('f_credit')) $('f_credit').value = idn.credit || '';
   if ($('c_pri')) $('c_pri').value = idn.primary || ID_DEFAULT.pri;
   if ($('c_drk')) $('c_drk').value = idn.dark || ID_DEFAULT.drk;
   if ($('c_acc')) $('c_acc').value = idn.accent || ID_DEFAULT.acc;
@@ -2582,7 +2632,6 @@ function bindIdentityCard(){
     b.disabled = true;
     call('setIdentity', {
       org_name: $('f_org') ? $('f_org').value : '',
-      credit: $('f_credit') ? $('f_credit').value : '',
       primary: $('c_pri') ? $('c_pri').value : '',
       dark: $('c_drk') ? $('c_drk').value : '',
       accent: $('c_acc') ? $('c_acc').value : '',
@@ -2590,7 +2639,7 @@ function bindIdentityCard(){
     }).then(function(d){
       b.disabled = false;
       applyIdentity(d);
-      toast('اتحفظت هوية الجهة');
+      toast('حُفظت هوية الجهة');
       if ($('idnote')) $('idnote').textContent = 'الهوية محفوظة على السيرفر وتظهر على كل الأجهزة.';
     }).catch(function(e){ b.disabled = false; handle(e); });
   };
@@ -2639,7 +2688,7 @@ function renderSettings(){
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إعدادات</div><span style="width:52px"></span></div>' +
     (roleAtLeast('administrator') ? (STATE.shared_code === false
       ? '<div class="card"><h2 style="margin-top:0">كود الدخول المشترك</h2>' +
-        '<p class="muted" style="margin:0">اتقفل نهائيًا بعد إنشاء حساب مدير باسمه. الدخول بقى بأكواد المستخدمين: ' +
+        '<p class="muted" style="margin:0">أُغلق نهائيًا بعد إنشاء حساب مدير باسمه. الدخول صار بأكواد المستخدمين: ' +
         'الإعدادات ← المستخدمون ← «كود جديد» لأي مستخدم.</p></div>'
       : '<div class="card">' +
         '<h2 style="margin-top:0">تغيير كود الدخول</h2>' +
@@ -2660,11 +2709,19 @@ function renderSettings(){
           '<div class="swatchCol"><label>الغامق</label><input type="color" id="c_drk"></div>' +
           '<div class="swatchCol"><label>التمييز</label><input type="color" id="c_acc"></div>' +
         '</div>' +
-        '<p class="hint">الألوان للشاشات فقط: الورق المطبوع يبقى أسود على أبيض.</p></div>' +
-      field('credit', 'سطر البرمجة والتطوير (اختياري)', '<input id="f_credit" maxlength="160" placeholder="البرمجة والتطوير: ...">') +
+        '<p class="hint">الألوان للشاشات فقط، وتُختار ألوان الورق عند الطباعة.</p></div>' +
       '<button id="idsave">حفظ الهوية</button>' +
       '<button class="ghost" id="idreset" style="margin-top:10px">رجوع للألوان الافتراضية</button>' +
       '<p class="muted" id="idnote" style="font-size:12px;margin-top:8px"></p>' +
+    '</div>' : '') +
+    (roleAtLeast('administrator') ? '<div class="card">' +
+      '<h2 style="margin-top:0">مصدر البيانات</h2>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">ملف جوجل شيت الذي يقرأ منه التطبيق ويكتب فيه. هذا هو المصدر الوحيد للبيانات.</p>' +
+      '<p class="muted" id="dsinfo" style="font-size:13px">جارِ التحميل…</p>' +
+      '<button class="ghost" id="dsopen">افتح الملف</button>' +
+      field('dsurl', 'تغيير الملف إلى ملف آخر', '<input id="f_dsurl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/...">', 'يُرفض أي ملف لا يحتوي نفس التبويبات ونفس ترويسة «new code» — والتبديل يُسجَّل.') +
+      '<button class="ghost" id="dssave">تحقق وتغيير المصدر</button>' +
+      '<p class="muted" id="dsnote" style="font-size:12px;margin-top:8px"></p>' +
     '</div>' : '') +
     '<div class="card">' +
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
@@ -2678,13 +2735,13 @@ function renderSettings(){
     '</div>' +
     (roleAtLeast('administrator') ? '<div class="card">' +
       '<h2 style="margin-top:0">حساب الأدمن (مكان البيانات)</h2>' +
-      '<p class="muted" style="font-size:13px">البيانات الآن على حساب صاحب التطبيق الحالي. لكي تكون على حساب الأدمن نفسه، نفّذ هذه الخطوات مرة واحدة من حسابك:</p>' +
+      '<p class="muted" style="font-size:13px">البيانات الآن على حساب صاحب التطبيق الحالي. ولكي تكون على حساب الأدمن نفسه، نفّذ هذه الخطوات مرة واحدة من حسابك:</p>' +
       '<ol style="font-size:13px;line-height:1.9;padding-inline-start:20px">' +
         '<li>افتح script.google.com من حسابك ← New project.</li>' +
         '<li>الصق ملف التطبيق الذي سيصلك (ملف واحد يحتوي على كل شيء).</li>' +
         '<li><bdi dir="ltr">Run</bdi> ← اختر <bdi dir="ltr">SETUP</bdi> ← <bdi dir="ltr">authorize</bdi> مرة واحدة ← <bdi dir="ltr">Allow</bdi>. (سينشئ السكربت ملف بيانات جديد باسم «سجل المرضى — البيانات» في درايفك.)</li>' +
         '<li><bdi dir="ltr">Deploy</bdi> ← <bdi dir="ltr">New deployment</bdi> ← <bdi dir="ltr">Web app</bdi> ← <bdi dir="ltr">Execute as: Me</bdi> ← <bdi dir="ltr">Who has access: Anyone</bdi> ← <bdi dir="ltr">Deploy</bdi>.</li>' +
-        '<li>انسخ لينك /exec الذي سيظهر والصقه أدناه.</li>' +
+        '<li>انسخ رابط /exec الذي سيظهر والصقه أدناه.</li>' +
       '</ol>' +
       '<button class="ghost" id="copyinstall" style="margin-bottom:10px">انسخ ملف التطبيق (للصق في المشروع الجديد)</button>' +
       '<p class="muted" id="copynote" style="font-size:12px;margin:0 0 12px"></p>' +
@@ -2700,7 +2757,7 @@ function renderSettings(){
       '<button class="ghost" id="migbackup" style="margin-bottom:10px">إنشاء نسخة احتياطية الآن</button>' +
       '<div class="field"><label>كود الدخول على التطبيق الجديد</label><input id="f_migcode" dir="ltr" inputmode="numeric" placeholder="كود التطبيق الجديد"></div>' +
       '<button class="ghost" id="miggo" disabled title="غير جاهز">النقل غير جاهز</button>' +
-      '<p class="muted" style="font-size:12px;margin-top:8px">النقل متوقف لحد ما يكمّل: تبويبات المستخدمين والمحذوفين والمرفقات والإعدادات، ومفتاح أكواد البحث (من غيره تتغير أكواد كل المرضى). النسخ الاحتياطي شغال عادي.</p>' +
+      '<p class="muted" style="font-size:12px;margin-top:8px">النقل متوقف حتى يكتمل: تبويبات المستخدمين والمحذوفين والمرفقات والإعدادات، ومفتاح أكواد البحث (من دونه تتغير أكواد كل المرضى). النسخ الاحتياطي يعمل عادي.</p>' +
       '<p class="muted" id="mignote" style="font-size:12px;margin-top:8px"></p>' +
       '<p class="muted" style="font-size:12px">النقل لا يحذف شيئًا من البيانات الحالية، ولا يبدأ قبل نسخة احتياطية ناجحة. المرفقات لا تُنقل: ملفاتها تبقى على درايف الحساب الحالي.</p>' +
       '</div>' : '') +
@@ -2725,11 +2782,12 @@ function renderSettings(){
     '<div class="card center"><button class="ghost" id="out">خروج</button></div>';
   $('back').onclick = renderHome;
   if ($('idsave')) bindIdentityCard();
+  if ($('dsopen')) bindDataSource();
   if ($('homesave')) {
     call('adminHome', {}).then(function(d){
       if ($('f_home') && d && d.url) $('f_home').value = d.url;
       if ($('homenote')) $('homenote').textContent = d && d.url
-        ? 'الرابط مسجَّل. سيتم تفعيل نقل البيانات في التحديث التالي — لم يُنقل أي شيء حتى الآن.'
+        ? 'الرابط مسجَّل. سيُفعَّل نقل البيانات في التحديث التالي — لم يُنقل أي شيء حتى الآن.'
         : 'التطبيق الحالي يعمل على:  ' + ((d && d.current) || '—');
     }).catch(function(){});
     $('homesave').onclick = function(){
@@ -2763,7 +2821,7 @@ function renderSettings(){
       var url = ($('f_home').value || '').trim();
       var note = $('homenote');
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) { note.textContent = 'يجب أن يكون الرابط رابط /exec من النشر.'; return; }
-      note.textContent = 'بختبر…';
+      note.textContent = 'جارِ الاختبار…';
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'status', payload: {} }) })
         .then(function(r){ return r.json(); })
@@ -2835,7 +2893,7 @@ function renderSettings(){
     st.textContent = 'يقرأ الملف…';
     importExcel(f, st).then(function(r){
       var LBL = { name: 'الاسم', age: 'السن', nationality_id: 'الجنسية', governorate: 'المحافظة', tumor: 'الورم', type: 'النوع', disease_id: 'المرض', status_id: 'الحالة' };
-      var msg = 'الشيت «' + r.sheet + '»: ' + r.total + ' صف · جديد ' + r.fresh.length +
+      var msg = 'الملف «' + r.sheet + '»: ' + r.total + ' صف · جديد ' + r.fresh.length +
                 ' · تعديل ' + r.updates.length + ' · مكرر ' + r.dup + (r.bad ? ' · ناقص ' + r.bad : '') +
                 (r.same ? ' · مطابق ' + r.same : '');
       var detail = '';
@@ -2858,14 +2916,14 @@ function renderSettings(){
         syncAll(function(i, n, tab){ st.textContent = 'يحدّث النسخة المحلية: ' + tab; })
           .then(function(){ dbInfo(); })
           .catch(function(){ st.textContent = 'تم الرفع، لكن تحديث النسخة المحلية توقف — اضغط «تحديث» في الشاشة الرئيسية'; });
-      }).catch(function(e){ st.textContent = 'الرفع وقف: ' + ((e && e.message) || 'خطأ'); });
+      }).catch(function(e){ st.textContent = 'توقف الرفع: ' + ((e && e.message) || 'خطأ'); });
     }).catch(function(e){ st.textContent = 'مشكلة في الملف: ' + ((e && e.message) || 'خطأ'); });
     this.value = '';
   };
   $('dbsync').onclick = function(){
     if (!online()) { toast('يحتاج إنترنت لتحديث قاعدة البيانات', true); return; }
     $('dbsync').disabled = true;
-    syncAll(function(i, n, tab){ var e = $('dbinfo'); if (e) e.textContent = 'يحمّل ' + tab + ' (' + i + '/' + n + ')…'; })
+    syncAll(function(i, n, tab){ var e = $('dbinfo'); if (e) e.textContent = 'يحمل ' + tab + ' (' + i + '/' + n + ')…'; })
       .then(function(){ $('dbsync').disabled = false; dbInfo(); toast('تم تحديث قاعدة البيانات'); })
       .catch(function(){ $('dbsync').disabled = false; toast('توقف التحديث', true); });
   };
@@ -3124,8 +3182,7 @@ function renderQuery(){
         '<p>' + esc(qFilterText(res.filters)) +
           (res.g1 ? ' · تجميع: ' + esc(qLabel(res.g1)) + (res.g2 ? ' × ' + esc(qLabel(res.g2)) : '') : '') + '</p>' +
         '<p>العدد: ' + esc(n) + ' · المطبوع: ' + esc(shown) + ' صفًا' +
-          (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>' +
-          printCreditLine();
+          (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
     }
     printScreen();
   };
@@ -3143,7 +3200,7 @@ function renderQuery(){
   $('q_save').onclick = function(){ $('q_namerow').classList.remove('hidden'); $('q_name').focus(); };
   $('q_dosave').onclick = function(){
     var name = ($('q_name').value || '').trim();
-    if (!name) { toast('اكتب اسم للاستعلام', true); return; }
+    if (!name) { toast('اكتب اسمًا للاستعلام', true); return; }
     var list = qSaved();
     list.unshift({ name: name, base: QSTATE.base, filters: QSTATE.filters, g1: QSTATE.g1, g2: QSTATE.g2, at: new Date().toISOString() });
     try { localStorage.setItem('pr_queries', JSON.stringify(list.slice(0, 40))); } catch (e) {}
@@ -3291,10 +3348,10 @@ function qOut(){
     });
     if (!ids.length) { toast('لا يوجد مرضى في النتيجة', true); return; }
     if (!QSTATE.filters.length) { toast('الحذف يحتاج فلترًا: بلا فلتر يعني كل المرضى', true); return; }
-    var typed = prompt('ستنتقل ' + ids.length + ' مريض وسجلاتهم إلى «المحذوفون»:\n\n' + names.join('\n') +
+    var typed = prompt('سينتقل ' + ids.length + ' مريض وسجلاتهم إلى «المحذوفون»:\n\n' + names.join('\n') +
                        (ids.length > names.length ? '\n…' : '') + '\n\nاكتب العدد ' + ids.length + ' للتأكيد:');
     if (String(typed || '').trim() !== String(ids.length)) { toast('لم يتأكد الحذف', true); return; }
-    toast('جارِ نقل ' + ids.length + ' مريض إلى المحذوفين — لا تغلق الشاشة، قد يأخذ دقيقة أو دقيقتين', false);
+    toast('جارِ نقل ' + ids.length + ' مريض إلى المحذوفين — لا تغلق الشاشة، قد يستغرق دقيقة أو دقيقتين', false);
     call('deleteGroup', { ids: ids, filters: QSTATE.filters, total: (r.total != null ? r.total : ids.length) }).then(function(d){
       toast('نُقلوا: ' + (d && d.deleted || 0) + ' مريض');
       QSTATE.result = null; qOut(); syncAll().catch(function(){});
@@ -3304,7 +3361,7 @@ function qOut(){
 
 function qExport(){
   var r = QSTATE.result;
-  if (!r) { toast('احسب الاستعلام الأول', true); return; }
+  if (!r) { toast('احسب الاستعلام أولًا', true); return; }
   var baseLbl = r.base === 'patient' ? 'المرضى' : 'السجلات';
   var sheets = [
     { name: 'الملخص', rows: [
@@ -3351,7 +3408,7 @@ function qExport(){
    server cannot answer, the export stops instead of writing a reversible code. */
 function exportDeid(){
   var r = QSTATE.result;
-  if (!r) { toast('احسب الاستعلام الأول', true); return; }
+  if (!r) { toast('احسب الاستعلام أولًا', true); return; }
   var rows = (r.rows || []);
   // a record row is keyed to the patient through p_id: chemotherapy and MDT rows
   // carry the short number, and using it would give the same patient a second code
@@ -3504,7 +3561,7 @@ var GUIDE = [
     'كل جهاز يحتفظ بنسخة على نفسه، فيفتح التطبيق ويبحث ويحسب الإحصائيات دون إنترنت.'
   ]},
   { t: 'الأدوار والصلاحيات', b: [
-    'خمسة أدوار: مدير (Administrator) يفعل كل شيء ومعه شاشة المستخدمين والحذف والاسترجاع، ومحرر (Editor) يراجع ويعدل كل السجلات ويصدّر نسخة منزوعة الهوية، وكاتب (Author) يضيف ويعدل سجلاته هو فقط، ومساهم (Contributor) إدخالاته تنتظر اعتماد المحرر أو المدير، وقراءة فقط (Subscriber) يرى ويصدر إحصائيات.',
+    'خمسة أدوار: مدير (Administrator) يفعل كل شيء ومعه شاشة المستخدمين والحذف والاسترجاع، ومحرر (Editor) يراجع ويعدل كل السجلات ويصدّر نسخة منزوعة الهوية، وكاتب (Author) يضيف ويعدل سجلاته هو فقط، ومساهم (Contributor) إدخالاته تنتظر اعتماد المحرر أو المدير، وقراءة فقط (Subscriber) يرى ويصدّر إحصاءات.',
     'الصلاحيات مطبّقة على السيرفر وليست مخفية في الشاشة فقط: أي عملية غير مسموحة للدور تُرجع برسالة «دورك لا يسمح بهذه العملية».',
     'يضيف المدير المستخدمين من ⚙︎ ← «المستخدمون»: اسم + دور، ويصدر التطبيق كودًا من ٦ أرقام — يظهر الكود مرة واحدة وقت الإنشاء، فأرسله إلى صاحبه فورًا.',
     'من نفس الشاشة: إيقاف/تفعيل مستخدم، أو توليد كود جديد إذا نُسي الكود.',
@@ -3512,14 +3569,14 @@ var GUIDE = [
     'إدخالات المساهم تظهر في ⚙︎ ← «بانتظار المراجعة» حتى تعتمدها أو ترفضها.'
   ]},
   { t: 'الحذف والاسترجاع', b: [
-    'حذف مريض: من شاشة المريض زر الحذف (للمدير) — يظهر تأكيد فيه الاسم ورقم الملف وعدد السجلات، وبعد التأكيد المريض وسجلاته ينتقلون إلى تبويب «_deleted» مع وقت الحذف ومن حذف ونسخة كاملة من كل صف. لا يوجد مسح نهائي.',
+    'حذف مريض: من شاشة المريض زر الحذف (للمدير) — يظهر تأكيد فيه الاسم ورقم الملف وعدد السجلات، وبعد التأكيد ينتقل المريض وسجلاته إلى تبويب «_deleted» مع وقت الحذف ومن حذف ونسخة كاملة من كل صف. لا يوجد مسح نهائي.',
     'الاسترجاع: ⚙︎ ← «المحذوفون» ← «استرجاع»، ويعود المريض وسجلاته إلى تبويباتهم كما كانوا.',
     'حذف مجموعة: من الاستعلام الحر — نزّل النتيجة بالأسماء والعدد، وراجعها، ثم احذفهم جميعًا بالطريقة نفسها (حذف ناعم + استرجاع جماعي).',
     'كل عملية حذف أو استرجاع تُسجَّل في «_log» بالتاريخ والوقت والمستخدم.'
   ]},
   { t: 'المرفقات (PDF وصور)', b: [
-    'لكل مريض ولكل سجل (عملية، باثولوجي، كيماوي، MDT) قسم «المرفقات»: تختار ملف PDF أو صورة (أو تصوّر الورقة بالموبايل) ويترفع.',
-    'الحد ٥ ميجابايتبايت للملف الواحد، وتُضغط الصور تلقائيًا قبل الرفع (أقصى بعد 1600 بكسل).',
+    'لكل مريض ولكل سجل (عملية، باثولوجي، كيماوي، MDT) قسم «المرفقات»: تختار ملف PDF أو صورة (أو تصوّر الورقة بالموبايل) ويُرفع.',
+    'الحد ٥ ميجابايت للملف الواحد، وتُضغط الصور تلقائيًا قبل الرفع (أقصى بعد 1600 بكسل).',
     'تُخزَّن المرفقات على الدرايف الذي حدده المدير من ⚙︎ ← «مخزن المرفقات» — لا يُحفظ على درايف الباحث بالخطأ. وإذا لم يكن مضبوطًا، يقول الرفع «مخزن المرفقات غير مضبوط».',
     'الفتح من داخل التطبيق (زر «فتح»)، والحذف للمحرر والمدير فقط (ينتقل الملف إلى سلة المهملات ويُعلَّم سجله كمحذوف).',
     'المرفقات تحتاج إنترنت، ولا تُنزَّل الصور والملفات على الجهاز مع النسخة المحلية.'
@@ -3527,7 +3584,7 @@ var GUIDE = [
   { t: 'الطباعة وحفظ PDF', b: [
     'شاشة الإحصائيات: زر الطباعة يطبع الشاشة على A4 (كروت وجداول ورسوم)، ومن حوار الطباعة تختار «حفظ كـ PDF».',
     'ملف المريض: زر الطباعة في شاشة المريض يطبع بياناته وكل سجلاته مرتبة.',
-    'نتيجة الاستعلام الحر: زر الطباعة يطبع بيان فيه الفلاتر المستخدمة والعدد والتاريخ والقائمة.',
+    'نتيجة الاستعلام الحر: زر الطباعة يطبع بيانًا فيه الفلاتر المستخدمة والعدد والتاريخ والقائمة.',
     'لا تظهر الأزرار والأشرطة في الطباعة، ولا تنقسم البطاقات على صفحتين.',
     'على المتصفح لا يوجد PDF من غير حوار الطباعة — هذا قيد المتصفح نفسه، وتختار «حفظ باسم PDF» من الحوار.'
   ]},
@@ -3545,21 +3602,21 @@ var GUIDE = [
     'من الشاشة الرئيسية: «+ مريض جديد».',
     'الاسم بالكامل (اسمين على الأقل) والسن (٠–١٢٠) مطلوبين. الجنسية والمحافظة/المنطقة ونوع الورم والنوع وتصنيف المرض والحالة قوائم اختيار.',
     '«رقم الملف» و«الرقم المختصر» تلقائيًا إذا تركتهما فارغين. وإذا أدخلت رقمًا موجودًا من قبل، يُرفض الحفظ برسالة «رقم الملف موجود بالفعل» أو «الرقم المختصر موجود بالفعل».',
-    'بعد «حفظ» يظهر «تم الحفظ · رقم الملف» ويفتح ملف المريض على طول.'
+    'بعد «حفظ» يظهر «تم الحفظ · رقم الملف» ويُفتح ملف المريض مباشرة.'
   ]},
   { t: 'إضافة سجل لمريض موجود', b: [
     'ابحث عن المريض (اسم أو رقم ملف أو رقم مختصر) وافتح ملفه.',
     'من التبويبات: «عملية جراحية» أو «باثولوجي» أو «كيماوي» أو «MDT» ← املأ ← «حفظ».',
     'الكود يُولَّد تلقائيًا: العملية -S، الباثولوجي -P، الكيماوي -C، وMDT -B. الباثولوجي والكيماوي وMDT تأخذ رقمًا فرعيًا بعد /.',
-    'الباثولوجي لازم يكون فيه نوع الورم. أي تاريخ لازم يكون بصيغة سنة-شهر-يوم.'
+    'يجب أن يحتوي الباثولوجي على نوع الورم. وأي تاريخ يجب أن يكون بصيغة سنة-شهر-يوم.'
   ]},
   { t: 'حالة بدون رقم ملف', b: [
     '«+ حالة بدون رقم ملف» ← الاسم بالكامل ← «حفظ».',
-    'تُسجَّل في تبويب «sum.» برقم متسلسل، ومالهاش سجلات.'
+    'تُسجَّل في تبويب «sum.» برقم متسلسل، ولا سجلات لها.'
   ]},
   { t: 'البحث', b: [
     'خانة البحث في الشاشة الرئيسية تبحث في الاسم ورقم الملف والرقم المختصر، وتتجاهل فروق الهمزة والتاء المربوطة والياء.',
-    'لو النت قطع، البحث يبحث في النسخة المحفوظة على الجهاز.'
+    'لو انقطع الإنترنت، يبحث البحث في النسخة المحفوظة على الجهاز.'
   ]},
   { t: 'الإحصائيات', b: [
     'زر «إحصائيات» يفتح بطاقات: الإجمالي، التسجيل لكل سنة وشهر، الأعمار، نوع الورم، النوع، الجنسية، المحافظة، تصنيف المرض، الحالة، السجلات، التردد، وأكثر المرضى، مع جداول تقاطع.',
@@ -3593,7 +3650,7 @@ var GUIDE = [
   { t: 'الذي لا تُجيب عنه البيانات', b: [
     'لا يوجد حقل للنوع (ذكر/أنثى)، ولا تاريخ ميلاد (السن فقط)، ولا عنوان تفصيلي (المحافظة فقط)، ولا هاتف.',
     'لا توجد مرحلة مرض (Stage/TNM)، ولا استجابة للعلاج، ولا تواريخ انتكاسة أو متابعة، ولا بيانات بقاء، ولا نتائج معامل تفصيلية، ولا اسم الطبيب أو جهة العلاج.',
-    'سجلات الباثولوجي مالهاش تاريخ، والكيماوي وMDT مرتبطة بالمريض بالرقم المختصر لا برقم الملف.',
+    'سجلات الباثولوجي ليس لها تاريخ، والكيماوي وMDT مرتبطة بالمريض بالرقم المختصر لا برقم الملف.',
     'أي تحليل يحتاج هذه الحقول يجب أن يأخذها من مصدر آخر أو تُضاف إلى التطبيق أولًا.'
   ]},
   { t: 'أدوار ومسؤوليات (يحددها الطبيب)', b: [
@@ -3799,7 +3856,7 @@ function showUserCode(name, code){
     '<p class="muted" style="font-size:12px;margin:8px 0 0">أرسله إليه الآن — لن يظهر مرة أخرى بعد إغلاق الشاشة.</p>';
   $('ucopy').onclick = function(){
     var t = String(code);
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('اتنسخ'); }, function(){ toast('انسخه يدويًا: ' + t); });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast('نُسخ'); }, function(){ toast('انسخه يدويًا: ' + t); });
     else toast('انسخه يدويًا: ' + t);
   };
 }
@@ -3810,15 +3867,30 @@ function loadUsers(){
     var rows = (d && d.users) || [];
     if (!rows.length) { box.innerHTML = '<p class="muted">لا يوجد مستخدمون غيرك. كود الدخول الحالي يعمل بصفة مدير.</p>'; return; }
     box.innerHTML = rows.map(function(u){
+      var self = (u.name === STATE.user);
       return '<div class="rec"><div><b>' + esc(u.name) + '</b> · ' + esc(roleName(u.role)) +
-        (u.active ? '' : ' · موقوف') + '</div>' +
+        (u.active ? '' : ' · موقوف') + (self ? ' · أنت' : '') + '</div>' +
         '<div class="row" style="margin-top:8px">' +
-        '<button class="link" data-u="' + esc(u.name) + '" data-a="' + (u.active ? '0' : '1') + '" class="tog">' + (u.active ? 'إيقاف' : 'تفعيل') + '</button>' +
-        '<button class="link" data-u="' + esc(u.name) + '" data-r="1">كود جديد</button></div></div>';
+        '<button class="link" data-u="' + esc(u.name) + '" data-a="' + (u.active ? '0' : '1') + '">' + (u.active ? 'إيقاف' : 'تفعيل') + '</button>' +
+        '<button class="link" data-u="' + esc(u.name) + '" data-r="1">كود جديد</button>' +
+        (self ? '' : '<button class="link" data-u="' + esc(u.name) + '" data-d="1" style="color:var(--warn)">' + ico('trash') + 'حذف</button>') +
+        '</div></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('button[data-u]'), function(b){
       b.onclick = function(){
         var name = b.getAttribute('data-u');
+        if (b.getAttribute('data-d')) {
+          if (!confirm('حذف المستخدم «' + name + '» نهائيًا؟\n\n' +
+            'الحساب وكوده يختفيان، وأي جلسة مفتوحة له تتقفل.\n' +
+            'السجلات التي أضافها تبقى كما هي، واسمه يظل مكتوبًا عليها وفي سجل العمليات.')) return;
+          b.disabled = true;
+          call('deleteUser', { name: name }).then(function(d){
+            if (!d || !d.saved) { b.disabled = false; toast((d && d.errors && d.errors.name) || 'لا يمكنني الحذف', true); return; }
+            toast('حُذف · ' + name);
+            loadUsers();
+          }).catch(function(e){ b.disabled = false; handle(e); });
+          return;
+        }
         if (b.getAttribute('data-r')) {
           call('regenUserCode', { name: name }).then(function(r){ showUserCode(r.name, r.code); }).catch(handle);
           return;
@@ -3897,7 +3969,7 @@ function renderDeleted(){
       b.onclick = function(){
         var e = pats[Number(b.getAttribute('data-p'))];
         call('restorePatient', { patient_id: e.patient_id }).then(function(r){
-          toast('رجع · ' + (r.restored || 0) + ' صف'); renderDeleted(); syncAll().catch(function(){});
+          toast('رُجع · ' + (r.restored || 0) + ' صف'); renderDeleted(); syncAll().catch(function(){});
         }).catch(handle);
       };
     });
@@ -3905,7 +3977,7 @@ function renderDeleted(){
       b.onclick = function(){
         var e = recs[Number(b.getAttribute('data-r'))];
         call('restoreRecord', { tab: e.tab, id: e.record_id }).then(function(){
-          toast('رجع السجل · ' + e.record_id); renderDeleted(); syncAll().catch(function(){});
+          toast('أُرجع السجل · ' + e.record_id); renderDeleted(); syncAll().catch(function(){});
         }).catch(handle);
       };
     });
@@ -3913,6 +3985,9 @@ function renderDeleted(){
 }
 
 function renderGuide(){
+  // the guide describes the whole app, including the administrator's own screens:
+  // it is his, and the route is closed here as well as on the home screen
+  if (!roleAtLeast('administrator')) { renderHome(); return; }
   var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">دليل الاستخدام</div><span style="width:52px"></span></div>';
   h += '<p class="sub">تعليمات التشغيل والعمل — مكتوبة من سلوك التطبيق نفسه.</p>';
   GUIDE.forEach(function(sec, i){
