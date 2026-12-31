@@ -218,7 +218,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.8 - وضوح أعلى، وتصدير بحثي بفئات عمرية وسنوات فقط - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.9 - مسودة تلقائية للنموذج لا تُفقد - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1067,6 +1067,22 @@ function natName(code){
 }
 
 /* ---------------------------------------------------------------- forms */
+/* A half-filled patient form is the most expensive thing on the device: it used to
+   vanish on «رجوع» or a reload. It is kept as a draft until it is saved or dropped. */
+var DRAFT_KEY = 'pr_draft_patient';
+function draftSave(v) {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: v, at: new Date().toISOString() })); } catch (e) {}
+}
+function draftRead() {
+  try {
+    var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    if (!d || !d.v) return null;
+    if (Date.now() - new Date(d.at).getTime() > 24 * 3600 * 1000) { localStorage.removeItem(DRAFT_KEY); return null; }
+    return d.v;
+  } catch (e) { return null; }
+}
+function draftClear() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+
 function renderPatientForm(p){
   // a queued EDIT of an existing patient must keep its identity: opening it as a
   // new patient created a second patient and lost the original_id
@@ -1082,6 +1098,14 @@ function renderPatientForm(p){
                  patient_id: '', short_no: '', name: STATE.prefillName }; STATE.prefillName = ''; }
   // editing a queued entry: the form opens with what was typed on the device
   if (!p && STATE.prefill) { v = STATE.prefill; STATE.prefill = null; }
+  // a draft left behind by «رجوع» or a reload comes back, if the user wants it
+  if (!p && !STATE.prefillOriginal && !STATE.prefill && !v.name) {
+    var draft = draftRead();
+    if (draft && draft.name) {
+      if (confirm('فيه مسودة مريض لم تُحفظ:\n\n' + draft.name + '\n\nتكمّل فيها؟')) v = draft;
+      else draftClear();
+    }
+  }
   // a file number is only typed by an editor: anyone else gets the server's next one
   var canNumber = roleAtLeast('editor');
   $('app').innerHTML =
@@ -1123,6 +1147,25 @@ function renderPatientForm(p){
     '</details>' +
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
+  // keep the draft as it is typed, so nothing is lost on a reload or a crash
+  if (isNew) {
+    var draftFields = ['name','age','nationality_id','governorate','tumor','type','disease_id','status_id',
+                       'gender','diagnosis_date','tnm_t','tnm_n','tnm_m','stage','grade'];
+    Array.prototype.forEach.call(document.querySelectorAll('#app input,#app select'), function (el) {
+      var id = String(el.id || '').replace(/^f_/, '');
+      if (draftFields.indexOf(id) === -1) return;
+      el.addEventListener('input', function () {
+        var v2 = {};
+        draftFields.forEach(function (k) { var e2 = $('f_' + k); if (e2) v2[k] = e2.value; });
+        draftSave(v2);
+      });
+      el.addEventListener('change', function () {
+        var v2 = {};
+        draftFields.forEach(function (k) { var e2 = $('f_' + k); if (e2) v2[k] = e2.value; });
+        draftSave(v2);
+      });
+    });
+  }
   $('back').onclick = function(){
     // leaving the form drops the queued link, otherwise the NEXT save would delete
     // the old queued item as if it had just been uploaded
@@ -1130,7 +1173,12 @@ function renderPatientForm(p){
       STATE.queueEditId = null; STATE.prefill = null; STATE.prefillOriginal = null;
       renderQueue(); return;
     }
-    if (isNew) { STATE.prefill = null; renderHome(); }
+    if (isNew) {
+      var nameNow = ($('f_name') && $('f_name').value || '').trim();
+      if (nameNow && !confirm('فيه بيانات لم تُحفظ. تسيبها كمسودة ترجعلها بعدين؟')) draftClear();
+      else if (nameNow) toast('محفوظة كمسودة — هتلاقيها لما تفتح «مريض جديد»');
+      STATE.prefill = null; renderHome();
+    }
     else renderPatient();
   };
   bindSaveKeys('save');
@@ -1178,6 +1226,7 @@ function renderPatientForm(p){
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       if (STATE.queueEditId) { dropFromQueue(STATE.queueEditId); STATE.queueEditId = null; }
       STATE.prefillOriginal = null;
+      draftClear();
       openPatient(d.patient.patient_id, true);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
     }
