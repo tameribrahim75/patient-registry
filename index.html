@@ -16,7 +16,7 @@
 <style>
   :root{
     --bg:#f4f6f9; --card:#fff; --ink:#12203a; --muted:#55657a; --line:#d6dee9;
-    --brand:#0f5c8c; --brand-dark:#0a4468; --ok:#12805c; --warn:#a83c15; --chip:#eef3f9;
+    --brand:#0f5c8c; --brand-dark:#0a4468; --accent:#a83c15; --ok:#12805c; --warn:#a83c15; --chip:#eef3f9;
     --muted-strong:#41505f;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -63,7 +63,7 @@
   .ico{display:inline-block;vertical-align:-2px;margin-inline-end:5px}
   .primary-big{width:100%;font-size:18px;padding:16px;margin:0 0 10px;border-radius:14px}
   .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12px;
-    color:var(--brand);margin-inline-start:6px;direction:ltr}
+    color:var(--accent);margin-inline-start:6px;direction:ltr}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
   .kv dt{color:var(--muted)}
   .kv dd{margin:0;font-weight:600;unicode-bidi:plaintext}
@@ -133,6 +133,38 @@
   .stattable th,.stattable td{border-bottom:1px solid #eef2f7;padding:6px 8px;text-align:right;white-space:nowrap}
   .stattable th{background:#f8fafc;font-weight:600;color:#374151}
   .brandfooter{text-align:center;font-size:12px;color:#6b7280;padding:16px 0 4px}
+  /* stage 15/16: a hint sits under its field, an error replaces it in place */
+  .hint{font-size:12.5px;color:var(--muted);margin:5px 0 0;line-height:1.45}
+  .field .err:empty{display:none}
+  .field .err{margin-top:5px}
+  .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+  .orgbrand img{height:46px;max-width:130px;object-fit:contain}
+  .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
+  .orghome{display:flex;align-items:center;gap:8px;margin:-2px 0 8px}
+  .orghome img{height:24px;max-width:66px;object-fit:contain}
+  .orghome span{font-size:13px;color:var(--muted)}
+  .badge{display:inline-block;align-self:center;flex:0 0 auto;font-size:11.5px;padding:1px 8px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);background:var(--chip);margin-inline-start:6px;white-space:nowrap}
+  .badge.pend{color:#8a4b00;background:#fdf1de;border-color:#f0d8ae}
+  .badge.rej{color:#8c2f12;background:#fbe9e2;border-color:#efc6b8}
+  .logoGrid{display:flex;gap:10px;margin:6px 0 4px}
+  .logoSlot{flex:1;border:1px dashed var(--line);border-radius:12px;padding:8px;text-align:center;min-height:84px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fbfcfe}
+  .logoSlot img{max-height:44px;max-width:100%;object-fit:contain}
+  .logoSlot .muted{font-size:11.5px;margin:0}
+  .swatches{display:flex;gap:12px;align-items:flex-start}
+  .swatches label{font-size:12.5px;margin:0 0 4px}
+  .swatches input[type=color]{width:100%;height:44px;padding:2px;border-radius:10px;border:1px solid var(--line);background:#fff}
+  .swatchCol{flex:1}
+  .printhead .printlogo{height:38px;max-width:130px;object-fit:contain;display:block;margin:0 4mm 4px 0}
+  /* the printer asks first: theme colours on paper, or plain black on white */
+  .printpick{position:fixed;inset:0;background:rgba(12,20,33,.45);display:flex;align-items:flex-end;
+    justify-content:center;z-index:60;padding:14px}
+  .printpick .ppcard{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:440px;
+    box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .printpick .ppcard h2{color:var(--ink);margin:0 0 4px}
+  .printpick .ppcard .swatchline{display:flex;gap:6px;margin:0 0 12px}
+  .printpick .ppcard .swatchline i{display:block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.12)}
   /* the print header belongs on paper only; on screen it used to sit there empty */
   .printhead{display:none}
   /* the export is a secondary action: quieter than print and the research export */
@@ -145,6 +177,16 @@
   .attachcard,.attachup,#pattach,.delrec{display:none !important}
   .printhead{display:block !important;margin:0 0 10px;border-bottom:1px solid #9aa7b8;padding-bottom:6px}
   .printhead h2{margin:0;font-size:16px;color:#12203a}
+  /* plain by default: ink is the user's money. Chosen at print time, not guessed. */
+  body:not(.pcolor) .printhead h2{color:#12203a !important}
+  /* plain paper means the logo goes grey too, not a colour block on a black sheet */
+  body:not(.pcolor) .printhead .printlogo{filter:grayscale(1) contrast(1.08)}
+  body.pcolor{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.pcolor .printhead{border-bottom-color:var(--brand) !important}
+  body.pcolor .printhead h2{color:var(--brand) !important}
+  body.pcolor .stattable th{background:var(--chip) !important;color:var(--brand) !important}
+  body.pcolor .badge.pend{background:#fdf1de !important;color:#8a4b00 !important;border-color:#f0d8ae !important}
+  body.pcolor .badge.rej{background:#fbe9e2 !important;color:#8c2f12 !important;border-color:#efc6b8 !important}
   .printhead p{margin:2px 0 0;font-size:11px;color:#4b5b70}
   body{background:#fff !important}
   .hdr,.bar,.tabs,.toast,.warnbox,.spin,.attachcard,.attachup,#pattach,.delrec,.link.quiet{display:none !important}
@@ -207,10 +249,91 @@ var ICON = {
 
 /* ------------------------------------------------------------------ utils */
 var TOKEN_KEY = 'pr_token';
-var STATE = { token: localStorage.getItem(TOKEN_KEY) || '',
+var STATE = { identity: null, token: localStorage.getItem(TOKEN_KEY) || '',
   role: localStorage.getItem('pr_role') || '', user: localStorage.getItem('pr_user') || '', codes: {}, nationalities: [], counts: {}, next: {}, screen: 'home', patient: null, back: null };
 
 function $(id){ return document.getElementById(id); }
+
+/* ---- identity card (stage 16) -------------------------------------------
+   The organisation's name, logos and colours live on the server and are kept on
+   the device too, so the login screen and the header still carry them offline.
+   Nothing here decides who may change them: the server refuses a write that is
+   not the administrator's. */
+var IDENTITY_KEY = 'pr_identity';
+function identityCached(){
+  try { return JSON.parse(localStorage.getItem(IDENTITY_KEY) || 'null'); } catch (e) { return null; }
+}
+function darken(hex, f){
+  var m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '';
+  var n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  r = Math.max(0, Math.min(255, Math.round(r * (1 + f))));
+  g = Math.max(0, Math.min(255, Math.round(g * (1 + f))));
+  b = Math.max(0, Math.min(255, Math.round(b * (1 + f))));
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+function applyIdentity(idn){
+  if (idn) {
+    STATE.identity = idn;
+    try { localStorage.setItem(IDENTITY_KEY, JSON.stringify(idn)); } catch (e) {}
+  }
+  var i = STATE.identity || {};
+  var root = document.documentElement.style;
+  if (i.primary) root.setProperty('--brand', i.primary); else root.removeProperty('--brand');
+  var dk = i.dark || (i.primary ? darken(i.primary, -0.22) : '');
+  if (dk) root.setProperty('--brand-dark', dk); else root.removeProperty('--brand-dark');
+  if (i.accent) root.setProperty('--accent', i.accent); else root.removeProperty('--accent');
+  var mt = document.querySelector('meta[name=theme-color]');
+  if (mt) mt.setAttribute('content', i.primary || '#0f5c8c');
+}
+function loadIdentity(){
+  var c = identityCached();
+  if (c) applyIdentity(c);
+  return call('identity', {}).then(function(d){ if (d) applyIdentity(d); }).catch(function(){});
+}
+/* the first logo is the one that stands for the organisation; the other two are
+   kept for papers that want more than one mark */
+function orgLogos(){ var i = STATE.identity || {}; return (i.logos || []).filter(function(x){ return !!x; }); }
+function orgBrandHtml(){
+  var i = STATE.identity || {}, logos = orgLogos();
+  if (!i.org_name && !logos.length) return '';
+  return (logos.length ? '<img src="' + logos[0] + '" alt="">' : '') +
+         (i.org_name ? '<span class="orgname">' + esc(i.org_name) + '</span>' : '');
+}
+/* every printed sheet carries the organisation, not only the screens: the name,
+   the first logo and the credit line go on top of each printout */
+function printOrgHead(){
+  var i = STATE.identity || {}, logos = orgLogos();
+  if (!i.org_name && !logos.length) return '';
+  return (logos.length ? '<img class="printlogo" src="' + logos[0] + '" alt="">' : '') +
+         (i.org_name ? '<h2>' + esc(i.org_name) + '</h2>' : '');
+}
+function printCreditLine(){
+  var i = STATE.identity || {};
+  return i.credit ? '<p>' + esc(i.credit) + '</p>' : '';
+}
+/* shrink a picked logo on the device: a phone photo of a letterhead is megabytes,
+   and a cell holds 50,000 characters */
+function shrinkLogo(file, cb){
+  var fr = new FileReader();
+  fr.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var max = 360, k = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round((img.width || max) * k));
+      cv.height = Math.max(1, Math.round((img.height || max) * k));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      var out = cv.toDataURL('image/png');
+      if (out.length > 240000) out = cv.toDataURL('image/jpeg', 0.85);
+      cb(out);
+    };
+    img.onerror = function(){ cb(''); };
+    img.src = fr.result;
+  };
+  fr.onerror = function(){ cb(''); };
+  fr.readAsDataURL(file);
+}
 /* A Latin step inside an Arabic sentence must not be reordered by the bidi engine */
 function ltrSpan(t){ return '<bdi dir="ltr">' + esc(t) + '</bdi>'; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
@@ -248,7 +371,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.19 - ترويسة الشاشة وأزرار الاستعلام على ٣٩٠ بكسل - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.9.0 - هوية الجهة وتحسينات الإدخال - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -346,7 +469,7 @@ function retryQueue(){
   if (!q.length) return;
   for (var i = 0; i < q.length; i++) q[i].status = 'pending';
   writeQueue(q); updateQueueBadge();
-  toast('جارٍ إعادة المحاولة…');
+  toast('جارِ إعادة المحاولة…');
   syncQueue().then(function(n){ if (n) toast('تم رفع ' + n + ' سجل'); }).catch(function(){});
 }
 var SYNCING = false;
@@ -867,15 +990,63 @@ function setSession(d){
   if (d && d.role) { STATE.role = d.role; localStorage.setItem('pr_role', d.role); }
   if (d && d.user) { STATE.user = d.user; localStorage.setItem('pr_user', d.user); }
 }
-/* Enter (in a text field) and Ctrl/Cmd+S save the open form */
+/* Stage 15 keyboard flow: Enter walks to the next field and saves on the last one,
+   Ctrl/Cmd+Enter and Ctrl/Cmd+S save from anywhere, Escape goes back. Saving from
+   the middle of a form by a stray Enter was the old behaviour and it cost a
+   half-filled record more than once. */
+function formFields(){
+  return Array.prototype.filter.call(
+    document.querySelectorAll('#app input:not([type=hidden]):not([type=file]):not([disabled]),#app select:not([disabled]),#app textarea:not([disabled])'),
+    function(e){ return e.offsetParent !== null; });
+}
 function bindSaveKeys(saveId){
   document.onkeydown = function(ev){
     var btn = $(saveId || 'save');
     if (!btn) return;
     var tag = (ev.target && ev.target.tagName) || '';
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); btn.click(); return; }
-    if (ev.key === 'Enter' && tag === 'INPUT') { ev.preventDefault(); btn.click(); }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') { ev.preventDefault(); btn.click(); return; }
+    if (ev.key === 'Enter' && (tag === 'INPUT' || tag === 'SELECT')) {
+      ev.preventDefault();
+      var fs = formFields(), i = fs.indexOf(ev.target);
+      if (i >= 0 && i < fs.length - 1) { fs[i + 1].focus(); return; }
+      btn.click(); return;
+    }
+    if (ev.key === 'Escape') {
+      var back = $('back') || $('dupback');
+      if (back) { ev.preventDefault(); back.click(); }
+    }
   };
+}
+
+/* Printing is the one moment the user decides what the paper looks like: his own
+   colours, or plain black on white. The choice is remembered per device, and the
+   default is plain - ink is his money. */
+function printColourChoice(done){
+  var last = '';
+  try { last = localStorage.getItem('pr_print_colour') || ''; } catch (e) {}
+  var idn = STATE.identity || {};
+  var sw = [idn.primary, idn.dark, idn.accent].filter(Boolean);
+  var old = $('ppick');
+  if (old) old.remove();
+  var box = el('<div class="printpick" id="ppick"><div class="ppcard">' +
+    '<h2 style="margin:0 0 4px">ألوان الطباعة</h2>' +
+    '<p class="muted" style="margin:0 0 8px;font-size:13px">الورق يخرج أبيض وأسود إلا لو اخترت ألوان الجهة. الاختيار بيتفضل محفوظ على الجهاز.</p>' +
+    (sw.length ? '<div class="swatchline">' + sw.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
+    '<button id="ppColor">بألوان الجهة</button>' +
+    '<button class="ghost" id="ppPlain" style="margin-top:10px">أبيض وأسود (توفير الحبر)' + (last === 'plain' ? ' — آخر اختيار' : '') + '</button>' +
+    '<button class="link" id="ppCancel" style="margin-top:8px;width:100%">إلغاء</button>' +
+    '</div></div>');
+  document.body.appendChild(box);
+  function choose(colour){
+    document.body.classList.toggle('pcolor', !!colour);
+    try { localStorage.setItem('pr_print_colour', colour ? 'colour' : 'plain'); } catch (e) {}
+    box.remove();
+    if (done) done();
+  }
+  $('ppColor').onclick = function(){ choose(true); };
+  $('ppPlain').onclick = function(){ choose(false); };
+  $('ppCancel').onclick = function(){ box.remove(); };
 }
 
 function printScreen(){
@@ -885,12 +1056,15 @@ function printScreen(){
       head = document.createElement('div');
       head.className = 'printhead';
       var t = (document.querySelector('.ttl') || {}).textContent || 'سجل المرضى';
-      head.innerHTML = '<h2>' + esc(t) + '</h2><p>' + esc(new Date().toLocaleString('ar-EG')) + ' · ' + esc(BUILD) + '</p>';
+      head.innerHTML = printOrgHead() +
+        '<h2>' + esc(t) + '</h2>' +
+        '<p>' + esc(new Date().toLocaleString('ar-EG')) + ' · ' + esc(BUILD) + '</p>' +
+        printCreditLine();
       var app = $('app');
       if (app) app.insertBefore(head, app.firstChild);
     }
   } catch (e) {}
-  setTimeout(function(){ window.print(); }, 60);
+  printColourChoice(function(){ setTimeout(function(){ window.print(); }, 80); });
 }
 
 function renderGate(msg){
@@ -899,7 +1073,8 @@ function renderGate(msg){
     if (n) { sessionStorage.removeItem('pr_notice'); msg = n; }
   } catch (e) {}
   $('app').innerHTML =
-    '<div style="height:12vh"></div>' +
+    '<div style="height:10vh"></div>' +
+    '<div class="orgbrand">' + orgBrandHtml() + '</div>' +
     '<h1 class="center">سجل المرضى</h1>' +
     '<p class="sub center">أدخل كود الدخول</p>' +
     '<div class="card">' +
@@ -965,7 +1140,10 @@ function renderHome(){
   $('app').innerHTML =
     '<div class="hdr"><div class="ttl">سجل المرضى</div>' +
       '<button class="link" id="sync" title="تحديث البيانات">' + ico('refresh') + 'تحديث</button>' +
-      '<button class="link" id="gear" title="الإعدادات">' + ico('gear') + 'إعدادات</button></div>' +
+      (roleAtLeast('administrator')
+        ? '<button class="link" id="gear" title="الإعدادات">' + ico('gear') + 'إعدادات</button>'
+        : '<button class="link" id="out" title="خروج">خروج</button>') + '</div>' +
+    (orgBrandHtml() ? '<div class="orghome">' + orgBrandHtml() + '</div>' : '') +
     '<p class="sub">' + (c['new code']||0) + ' مريض · ' + (c['Surgery']||0) + ' عملية · ' +
       (c['Pathology']||0) + ' باثولوجي · ' + (c['chemotherapy']||0) + ' كيماوي · ' + (c['MDT']||0) + ' MDT</p>' +
     '<div id="qbadge" class="hidden"></div>' +
@@ -983,7 +1161,8 @@ function renderHome(){
     (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
     '<div style="text-align:center;margin-top:14px"><button class="link" id="guide">دليل الاستخدام وتعليمات العمل</button></div>';
 
-  $('gear').onclick = renderSettings;
+  if ($('gear')) $('gear').onclick = renderSettings;
+  if ($('out')) $('out').onclick = logoutFlow;
   updateQueueBadge();          // pending and failed entries stay visible on the home screen
   /* manual refresh: push anything pending, then pull all five tabs again */
   $('sync').onclick = function(){
@@ -1225,6 +1404,13 @@ function bindRecordDelete(){
   });
 }
 
+/* the record's own state, so a pending row is never mistaken for a live one */
+function recStateBadge(st){
+  var s = String(st || '').toLowerCase();
+  if (s === 'pending') return '<span class="badge pend">قيد المراجعة</span>';
+  if (s === 'rejected') return '<span class="badge rej">مرفوض</span>';
+  return '';
+}
 function section(title, items, kind){
   var h = '<h2>' + esc(title) + ' (' + items.length + ')</h2><div class="card">';
   if (!items.length) h += '<div class="muted">لا توجد سجلات بعد</div>';
@@ -1234,6 +1420,7 @@ function section(title, items, kind){
          ' data-date="' + esc(it.date || '') + '" data-notes="' + esc(it.notes || '') + '"' +
          ' data-tumor="' + esc(it.tumor || '') + '" data-type="' + esc(it.type || '') + '" data-lab="' + esc(it.lab || '') + '">' +
          '<span class="id" dir="ltr">' + esc(it.id) + '</span><span class="muted">' + esc(extra) + '</span>' +
+         recStateBadge(it.state) +
          (roleAtLeast('editor') ? '<button class="link delrec" data-kind="' + kind + '" data-id="' + esc(it.id) +
             '" title="حذف هذا السجل (يمكن استرجاعه)" style="margin-inline-start:auto">' + ico('trash') + '</button>' : '') + '</div>';
   });
@@ -1275,7 +1462,7 @@ function draftRead() {
 function draftClear() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
 
 /* A save that fails while the «اسم مشابه» screen is up used to leave its button
-   stuck on «جارٍ الحفظ…»: the form was gone, so there was nowhere to show the
+   stuck on «جارِ الحفظ…»: the form was gone, so there was nowhere to show the
    errors and nothing to switch the button back on. The typed values come back
    with the errors beside them, whichever screen the save started from. */
 function saveFailBack(data, errors, isNew){
@@ -1333,8 +1520,8 @@ function renderPatientForm(p){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + (isNew ? 'مريض جديد' : 'تعديل بيانات') + '</div><span style="width:52px"></span></div>' +
     '<div class="card formcard">' +
-      field('name', 'الاسم بالكامل', '<input id="f_name" value="' + esc(v.name) + '" autocomplete="off">') +
-      field('age', 'السن', '<input id="f_age" type="tel" inputmode="numeric" value="' + esc(v.age) + '">') +
+      field('name', 'الاسم بالكامل', '<input id="f_name" value="' + esc(v.name) + '" autocomplete="off">', 'إجباري — اكتب الاسم كما هو في الأوراق') +
+      field('age', 'السن', '<input id="f_age" type="tel" inputmode="numeric" value="' + esc(v.age) + '">', 'بالسنوات — اختياري') +
       field('nationality_id', 'الجنسية', '<select id="f_nationality_id">' + natOpts(v.nationality_id) + '</select>') +
       field('governorate', 'المحافظة / المنطقة', '<select id="f_governorate">' + govOpts(v.governorate || '') + '</select>') +
       field('tumor', 'نوع الورم (Tumor)', '<select id="f_tumor">' + opts('tumor', v.tumor, '— بدون —') + '</select>') +
@@ -1357,7 +1544,7 @@ function renderPatientForm(p){
         '<option value="">— بدون —</option>' +
         '<option value="male"' + (v.gender === 'male' ? ' selected' : '') + '>ذكر</option>' +
         '<option value="female"' + (v.gender === 'female' ? ' selected' : '') + '>أنثى</option></select>') +
-      field('diagnosis_date', 'تاريخ التشخيص', '<input id="f_diagnosis_date" type="date" value="' + esc(v.diagnosis_date || '') + '">') +
+      field('diagnosis_date', 'تاريخ التشخيص', '<input id="f_diagnosis_date" type="date" value="' + esc(v.diagnosis_date || '') + '">', 'اختياري — اتركه فارغًا إن لم يكن معروفًا') +
       '<div class="row">' +
         '<div style="flex:1">' + field('tnm_t', 'T', '<input id="f_tnm_t" dir="ltr" value="' + esc(v.tnm_t || '') + '" placeholder="T2">') + '</div>' +
         '<div style="flex:1">' + field('tnm_n', 'N', '<input id="f_tnm_n" dir="ltr" value="' + esc(v.tnm_n || '') + '" placeholder="N0">') + '</div>' +
@@ -1480,7 +1667,7 @@ function showDuplicates(hits, data, proceed){
   $('dupnew').onclick = function(){
     // two taps used to mean two patients: the button is spent on the first one
     if (this.disabled) return;
-    this.disabled = true; this.textContent = 'جارٍ الحفظ…';
+    this.disabled = true; this.textContent = 'جارِ الحفظ…';
     try { proceed(); } catch (e) { this.disabled = false; this.textContent = 'احفظ كسجل جديد'; }
   };
   Array.prototype.forEach.call(document.querySelectorAll('#duplist button[data-dup]'), function(b){
@@ -1511,7 +1698,7 @@ function renderRecordForm(kind, editing){
   var body = '';
   var e0 = editing || {};
   if (kind === 'surgery') {
-    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || '') + '">') +
+    body = field('date', 'التاريخ', '<input id="f_date" type="date" value="' + esc(e0.date || '') + '">', 'تاريخ العملية — اختياري') +
            field('notes', 'ملاحظات', '<input id="f_notes" value="' + esc(e0.notes || '') + '" placeholder="اختياري">');
   } else if (kind === 'pathology') {
     body = field('tumor', 'نوع الورم', '<select id="f_tumor">' + opts('tumor', e0.tumor || '', 'اختر') + '</select>') +
@@ -1562,7 +1749,10 @@ function renderRecordForm(kind, editing){
     // registration, not a visit, so it is never written silently: the warning names
     // what is already there, and the server refuses the row without allow_dup.
     if (!editing) {
-      var have = (STATE.records && STATE.records[kind]) || [];
+      // a rejected row is history, not a registration: it must not block the save
+      var have = ((STATE.records && STATE.records[kind]) || []).filter(function(x){
+        return String(x.state || '').toLowerCase() !== 'rejected';
+      });
       if (have.length) {
         var seen = have.map(function(x){ return 'صف ' + (x.row || '?') + ' · ' + (x.id || ''); }).join('\n');
         alert('المريض ده مسجل عنده سجل ' + titles[kind] + ' بالفعل:\n\n' + seen +
@@ -1602,7 +1792,7 @@ function renderSumList(){
     '<button class="link" id="snew">+ جديدة</button></div>' +
     '<div class="card"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="ابحث بالاسم" autocomplete="off"></div></div>' +
     '<div id="slist"><div class="center pad"><span class="spin"></span></div></div>';
-  $('back').onclick = renderSettings;
+  $('back').onclick = backToSettings;
   $('snew').onclick = renderSumForm;
   var rows = [];
   function draw(){
@@ -1911,7 +2101,7 @@ function migrateAll(){
   if (!STATE.migState || !STATE.migState.backup) { say('ابدأ بنسخة احتياطية ناجحة قبل النقل.'); return; }
   if (!code) { say('اكتب كود الدخول على التطبيق الجديد.'); return; }
   if (!confirm('سيتم نسخ بيانات السجل إلى التطبيق الجديد. البيانات الحالية لن تُحذف. متابعة؟')) return;
-  var btn = $('miggo'); if (btn) { btn.disabled = true; btn.textContent = 'جارٍ النقل…'; }
+  var btn = $('miggo'); if (btn) { btn.disabled = true; btn.textContent = 'جارِ النقل…'; }
   var total = { sent: 0, skipped: 0, tabs: {} };
   migPost_(url, 'login', { code: code }).then(function(r){
     if (!r || !r.ok || !r.data || !r.data.token) throw new Error('تعذّر الدخول على التطبيق الجديد — تأكد من الكود.');
@@ -1923,7 +2113,7 @@ function migrateAll(){
       var chain = Promise.resolve();
       MIG_TABS.forEach(function(tab){
         chain = chain.then(function(){
-          say('جارٍ نقل: ' + tab);
+          say('جارِ نقل: ' + tab);
           var offset = 0;
           function page(){
             return call('migrationExport', { tab: tab, offset: offset, limit: 200 }).then(function(ex){
@@ -1943,7 +2133,7 @@ function migrateAll(){
         });
       });
       return chain.then(function(){
-        say('جارٍ التحقق من الأعداد…');
+        say('جارِ التحقق من الأعداد…');
         return migPost_(url, 'importStatus', {}, tToken).then(function(st2){
           var dst = (st2 && st2.data && st2.data.counts) || {};
           var bad = [];
@@ -2057,22 +2247,26 @@ function colLetters(i){
   return s2;
 }
 function exportExcel(btn){
-  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ تجهيز الملف…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'جارِ تجهيز الملف…'; }
   Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
     var patients = r[0].slice().sort(function(a, b){ return String(a.patient_id).localeCompare(String(b.patient_id)); });
     var recs = r[1];
     var byKind = { surgery: [], pathology: [], chemo: [], mdt: [] };
     recs.forEach(function(x){ if (byKind[x.kind]) byKind[x.kind].push(x); });
+    var idn = STATE.identity || {};
+    var orgLine = (idn.org_name || '') ? [[idn.org_name]] : [];
+    var stampLine = [[new Date().toLocaleString('ar-EG') + (idn.credit ? ' · ' + idn.credit : '')]];
+    var pre = orgLine.concat(stampLine);
     var sheets = [
-      { name: 'المرضى', rows: [['الاسم', 'السن', 'الرقم المختصر', 'رقم الملف', 'الجنسية', 'المحافظة', 'الورم', 'النوع', 'المرض', 'الحالة']].concat(
+      { name: 'المرضى', rows: pre.concat([['الاسم', 'السن', 'الرقم المختصر', 'رقم الملف', 'الجنسية', 'المحافظة', 'الورم', 'النوع', 'المرض', 'الحالة']]).concat(
         patients.map(function(p){ return [p.name, p.age === '' || p.age == null ? '' : Number(p.age), p.short_no, p.patient_id, p.nationality_id ? natName(p.nationality_id) : '', p.governorate || '', p.tumor, p.type, p.disease_id, p.status_id]; })) },
-      { name: 'العمليات', rows: [['التاريخ', 'رقم الملف', 'كود العملية', 'ملاحظات']].concat(
+      { name: 'العمليات', rows: pre.concat([['التاريخ', 'رقم الملف', 'كود العملية', 'ملاحظات']]).concat(
         byKind.surgery.map(function(x){ return [x.date || '', x.patient_id, x.id, x.notes || '']; })) },
-      { name: 'الباثولوجي', rows: [['رقم الملف', 'الكود', 'الورم', 'النوع', 'المعمل', 'ملاحظات']].concat(
+      { name: 'الباثولوجي', rows: pre.concat([['رقم الملف', 'الكود', 'الورم', 'النوع', 'المعمل', 'ملاحظات']]).concat(
         byKind.pathology.map(function(x){ return [x.patient_id, x.id, x.tumor || '', x.type || '', x.lab || '', x.notes || '']; })) },
-      { name: 'الكيماوي', rows: [['التاريخ', 'الرقم المختصر', 'الكود']].concat(
+      { name: 'الكيماوي', rows: pre.concat([['التاريخ', 'الرقم المختصر', 'الكود']]).concat(
         byKind.chemo.map(function(x){ return [x.date || '', x.patient_id, x.id]; })) },
-      { name: 'MDT', rows: [['التاريخ', 'الرقم المختصر', 'الكود']].concat(
+      { name: 'MDT', rows: pre.concat([['التاريخ', 'الرقم المختصر', 'الكود']]).concat(
         byKind.mdt.map(function(x){ return [x.date || '', x.patient_id, x.id]; })) }
     ];
     var stamp = new Date().toISOString().slice(0, 10);
@@ -2328,7 +2522,119 @@ function dbInfo(){
     var el = $('dbinfo'); if (el) el.textContent = t;
   }).catch(function(){});
 }
+/* ---- identity card: pick, preview, save (stage 16) ----------------------- */
+var ID_DEFAULT = { pri: '#0f5c8c', drk: '#0a4468', acc: '#a83c15' };
+function logoSlotsHtml(){
+  var logos = STATE.idLogos || [];
+  var h = '';
+  for (var i = 0; i < 3; i++) {
+    var src = logos[i] || '';
+    h += '<div class="logoSlot">' +
+      (src ? '<img src="' + src + '" alt="">' : '<span class="muted">شعار ' + (i + 1) + '</span>') +
+      '<button class="link" data-pick="' + i + '" style="padding:2px 4px">' + (src ? 'تغيير' : 'اختيار') + '</button>' +
+      (src ? '<button class="link" data-del="' + i + '" style="padding:2px 4px;color:var(--warn)">إزالة</button>' : '') +
+      '<input type="file" accept="image/png,image/jpeg,image/webp" data-file="' + i + '" style="display:none">' +
+      '</div>';
+  }
+  return h;
+}
+function bindIdentityCard(){
+  var idn = STATE.identity || {};
+  STATE.idLogos = (idn.logos || ['', '', '']).slice(0, 3);
+  while (STATE.idLogos.length < 3) STATE.idLogos.push('');
+  if ($('f_org')) $('f_org').value = idn.org_name || '';
+  if ($('f_credit')) $('f_credit').value = idn.credit || '';
+  if ($('c_pri')) $('c_pri').value = idn.primary || ID_DEFAULT.pri;
+  if ($('c_drk')) $('c_drk').value = idn.dark || ID_DEFAULT.drk;
+  if ($('c_acc')) $('c_acc').value = idn.accent || ID_DEFAULT.acc;
+  var grid = $('logoGrid');
+  if (grid) {
+    grid.innerHTML = logoSlotsHtml();
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-pick]'), function(b){
+      b.onclick = function(){ var f = grid.querySelector('[data-file="' + b.getAttribute('data-pick') + '"]'); if (f) f.click(); };
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-del]'), function(b){
+      b.onclick = function(){ STATE.idLogos[+b.getAttribute('data-del')] = ''; grid.innerHTML = logoSlotsHtml(); bindIdentityCard(); };
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-file]'), function(f){
+      f.onchange = function(){
+        var file = f.files && f.files[0];
+        if (!file) return;
+        var slot = +f.getAttribute('data-file');
+        if ($('idnote')) $('idnote').textContent = 'جارِ تجهيز الشعار…';
+        shrinkLogo(file, function(data){
+          if (!data) { if ($('idnote')) $('idnote').textContent = 'الصورة لم تُقرأ — جرّب صورة أخرى'; return; }
+          STATE.idLogos[slot] = data;
+          if ($('idnote')) $('idnote').textContent = '';
+          grid.innerHTML = logoSlotsHtml(); bindIdentityCard();
+        });
+      };
+    });
+  }
+  if ($('idreset')) $('idreset').onclick = function(){
+    if ($('c_pri')) $('c_pri').value = ID_DEFAULT.pri;
+    if ($('c_drk')) $('c_drk').value = ID_DEFAULT.drk;
+    if ($('c_acc')) $('c_acc').value = ID_DEFAULT.acc;
+    if ($('idnote')) $('idnote').textContent = 'الألوان رجعت للافتراضي — اضغط «حفظ الهوية» لتثبيتها.';
+  };
+  if ($('idsave')) $('idsave').onclick = function(){
+    var b = $('idsave');
+    b.disabled = true;
+    call('setIdentity', {
+      org_name: $('f_org') ? $('f_org').value : '',
+      credit: $('f_credit') ? $('f_credit').value : '',
+      primary: $('c_pri') ? $('c_pri').value : '',
+      dark: $('c_drk') ? $('c_drk').value : '',
+      accent: $('c_acc') ? $('c_acc').value : '',
+      logos: STATE.idLogos || ['', '', '']
+    }).then(function(d){
+      b.disabled = false;
+      applyIdentity(d);
+      toast('اتحفظت هوية الجهة');
+      if ($('idnote')) $('idnote').textContent = 'الهوية محفوظة على السيرفر وتظهر على كل الأجهزة.';
+    }).catch(function(e){ b.disabled = false; handle(e); });
+  };
+}
+
+/* One way out, from the home header (the settings entry is the administrator's
+   alone) and from the settings screen. */
+function logoutFlow(){
+    var all = readQueue();
+  // another person's entry is not this user's to lose, and it stays on the
+  // device; a refused entry can never be uploaded, so it warns instead of
+  // locking the door the way it used to
+  var mine = all.filter(function(it){ return (!it.by || it.by === STATE.user) && it.status !== 'held'; });
+  var waiting = mine.filter(function(it){ return it.status !== 'failed'; });
+  var failed = mine.filter(function(it){ return it.status === 'failed'; });
+  if (waiting.length) {
+    toast('فيه ' + waiting.length + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط «تحديث» لرفعها قبل الخروج', true);
+    return;
+  }
+  if (failed.length && !confirm('فيه ' + failed.length + ' سجل مرفوض لن يُرفع، وسيُمسح من هذا الجهاز عند الخروج. متابعة؟')) return;
+  if (!confirm('الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟')) return;
+  call('logout', {}).catch(function(){});
+  // who is leaving, captured BEFORE the session is cleared: filtering the queue
+  // against an already-empty STATE.user kept this user's records on the device
+  var me = STATE.user;
+  STATE.token = ''; STATE.user = ''; STATE.role = '';
+  localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
+  // entries made by someone else on this device survive this user's sign-out
+  // a held record is waiting on purpose (a review answer, a decision): it stays on
+  // the device whatever user it belongs to, and the count above never counted it
+  var keep = readQueue().filter(function(it){ return it.status === 'held' || (it.by && it.by !== me); });
+  if (keep.length) writeQueue(keep); else localStorage.removeItem('pr_queue');
+  localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
+  localStorage.removeItem('pr_db_at');
+  LDB.clearAll().catch(function(){}).then(function(){ renderGate(); }, function(){ renderGate(); });
+}
+
+/* a «رجوع» that used to land on settings must not trap a user who may not open it */
+function backToSettings(){ if (roleAtLeast('administrator')) renderSettings(); else renderHome(); }
+
 function renderSettings(){
+  // the settings screen holds the codes, the storage keys and the user list: it is
+  // the administrator's alone, so the route is closed here as well as in the header
+  if (!roleAtLeast('administrator')) { renderHome(); return; }
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إعدادات</div><span style="width:52px"></span></div>' +
     (roleAtLeast('administrator') ? (STATE.shared_code === false
@@ -2341,9 +2647,28 @@ function renderSettings(){
         field('new', 'الكود الجديد', '<input id="f_new" type="tel" inputmode="numeric">') +
         '<button id="chg">تغيير</button>' +
       '</div>') : '') +
+    (roleAtLeast('administrator') ? '<div class="card">' +
+      '<h2 style="margin-top:0">هوية الجهة</h2>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">تظهر على شاشة الدخول، وفي أعلى الشاشة الرئيسية، وعلى رأس الورقة المطبوعة. تُحفظ على السيرفر وتصل لكل الأجهزة.</p>' +
+      field('org', 'اسم الجهة', '<input id="f_org" maxlength="120" placeholder="مثال: مستشفى الأمل التخصصي">') +
+      '<div class="field"><label>الشعارات (حتى ٣ — الأول هو الرئيسي)</label>' +
+        '<div class="logoGrid" id="logoGrid"></div>' +
+        '<p class="hint">PNG أو JPG. تُصغَّر الصورة على الجهاز قبل الحفظ، فلا تُثقل التطبيق.</p></div>' +
+      '<div class="field"><label>الألوان</label>' +
+        '<div class="swatches">' +
+          '<div class="swatchCol"><label>الأساسي</label><input type="color" id="c_pri"></div>' +
+          '<div class="swatchCol"><label>الغامق</label><input type="color" id="c_drk"></div>' +
+          '<div class="swatchCol"><label>التمييز</label><input type="color" id="c_acc"></div>' +
+        '</div>' +
+        '<p class="hint">الألوان للشاشات فقط: الورق المطبوع يبقى أسود على أبيض.</p></div>' +
+      field('credit', 'سطر البرمجة والتطوير (اختياري)', '<input id="f_credit" maxlength="160" placeholder="البرمجة والتطوير: ...">') +
+      '<button id="idsave">حفظ الهوية</button>' +
+      '<button class="ghost" id="idreset" style="margin-top:10px">رجوع للألوان الافتراضية</button>' +
+      '<p class="muted" id="idnote" style="font-size:12px;margin-top:8px"></p>' +
+    '</div>' : '') +
     '<div class="card">' +
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
-      '<p class="muted" id="dbinfo">جارٍ التحميل…</p>' +
+      '<p class="muted" id="dbinfo">جارِ التحميل…</p>' +
       '<button class="ghost" id="dbsync">تحديث قاعدة البيانات</button>' +
       (roleAtLeast('author') ? '<button class="ghost" id="xl2" style="margin-top:10px">تصدير إكسل (.xlsx)</button>' : '') +
       (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">استيراد إكسل (.xlsx)</button>' : '') +
@@ -2371,7 +2696,7 @@ function renderSettings(){
       '</div>' : '') +
     (roleAtLeast('administrator') ? '<div class="card">' +
       '<h2 style="margin-top:0">نقل البيانات إلى حساب الأدمن</h2>' +
-      '<p class="muted" id="migstate" style="font-size:13px">جارٍ التحميل…</p>' +
+      '<p class="muted" id="migstate" style="font-size:13px">جارِ التحميل…</p>' +
       '<button class="ghost" id="migbackup" style="margin-bottom:10px">إنشاء نسخة احتياطية الآن</button>' +
       '<div class="field"><label>كود الدخول على التطبيق الجديد</label><input id="f_migcode" dir="ltr" inputmode="numeric" placeholder="كود التطبيق الجديد"></div>' +
       '<button class="ghost" id="miggo" disabled title="غير جاهز">النقل غير جاهز</button>' +
@@ -2381,7 +2706,7 @@ function renderSettings(){
       '</div>' : '') +
     (roleAtLeast('administrator') ? '<div class="card">' +
       '<h2 style="margin-top:0">مخزن المرفقات</h2>' +
-      '<p class="muted" id="stinfo">جارٍ التحميل…</p>' +
+      '<p class="muted" id="stinfo">جارِ التحميل…</p>' +
       field('sturl', 'رابط سكربت التخزين (اختياري)', '<input id="f_sturl" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">') +
       field('stsec', 'المفتاح', '<input id="f_stsec" dir="ltr" placeholder="المفتاح المشترك">') +
       '<button class="ghost" id="stsave">حفظ الإعداد</button>' +
@@ -2399,6 +2724,7 @@ function renderSettings(){
       '</div>' : '') +
     '<div class="card center"><button class="ghost" id="out">خروج</button></div>';
   $('back').onclick = renderHome;
+  if ($('idsave')) bindIdentityCard();
   if ($('homesave')) {
     call('adminHome', {}).then(function(d){
       if ($('f_home') && d && d.url) $('f_home').value = d.url;
@@ -2468,7 +2794,7 @@ function renderSettings(){
       STATE.migState = d || {};
     }).catch(function(){});
     $('migbackup').onclick = function(){
-      var b = $('migbackup'); b.disabled = true; b.textContent = 'جارٍ النسخ…';
+      var b = $('migbackup'); b.disabled = true; b.textContent = 'جارِ النسخ…';
       call('backupNow', {}).then(function(d){
         b.disabled = false; b.textContent = 'إنشاء نسخة احتياطية الآن';
         STATE.migState = STATE.migState || {}; STATE.migState.backup = d;
@@ -2548,35 +2874,7 @@ function renderSettings(){
       .then(function(){ toast('تم تغيير الكود'); renderHome(); })
       .catch(function(e){ toast(e.message || 'مشكلة', true); });
   };
-  $('out').onclick = function(){
-    var all = readQueue();
-    // another person's entry is not this user's to lose, and it stays on the
-    // device; a refused entry can never be uploaded, so it warns instead of
-    // locking the door the way it used to
-    var mine = all.filter(function(it){ return (!it.by || it.by === STATE.user) && it.status !== 'held'; });
-    var waiting = mine.filter(function(it){ return it.status !== 'failed'; });
-    var failed = mine.filter(function(it){ return it.status === 'failed'; });
-    if (waiting.length) {
-      toast('فيه ' + waiting.length + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط «تحديث» لرفعها قبل الخروج', true);
-      return;
-    }
-    if (failed.length && !confirm('فيه ' + failed.length + ' سجل مرفوض لن يُرفع، وسيُمسح من هذا الجهاز عند الخروج. متابعة؟')) return;
-    if (!confirm('الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟')) return;
-    call('logout', {}).catch(function(){});
-    // who is leaving, captured BEFORE the session is cleared: filtering the queue
-    // against an already-empty STATE.user kept this user's records on the device
-    var me = STATE.user;
-    STATE.token = ''; STATE.user = ''; STATE.role = '';
-    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
-    // entries made by someone else on this device survive this user's sign-out
-    // a held record is waiting on purpose (a review answer, a decision): it stays on
-    // the device whatever user it belongs to, and the count above never counted it
-    var keep = readQueue().filter(function(it){ return it.status === 'held' || (it.by && it.by !== me); });
-    if (keep.length) writeQueue(keep); else localStorage.removeItem('pr_queue');
-    localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
-    localStorage.removeItem('pr_db_at');
-    LDB.clearAll().catch(function(){}).then(function(){ renderGate(); }, function(){ renderGate(); });
-  };
+  $('out').onclick = logoutFlow;
 }
 
 /* ------------------------------------------------------------ استعلام حر
@@ -2822,11 +3120,12 @@ function renderQuery(){
       var n = res.total != null ? res.total : (res.rows || []).length;
       var shown = Math.min(200, (res.rows || []).length);
       // the filters that produced the result, not whatever the screen shows now
-      h.innerHTML = '<h2>سجل المرضى — بيان استعلام</h2>' +
+      h.innerHTML = printOrgHead() + '<h2>سجل المرضى — بيان استعلام</h2>' +
         '<p>' + esc(qFilterText(res.filters)) +
           (res.g1 ? ' · تجميع: ' + esc(qLabel(res.g1)) + (res.g2 ? ' × ' + esc(qLabel(res.g2)) : '') : '') + '</p>' +
         '<p>العدد: ' + esc(n) + ' · المطبوع: ' + esc(shown) + ' صفًا' +
-          (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>';
+          (n > shown ? ' (القائمة على الشاشة أول ٢٠٠ صف)' : '') + ' · ' + esc(new Date().toLocaleString('ar-EG')) + '</p>' +
+          printCreditLine();
     }
     printScreen();
   };
@@ -2995,7 +3294,7 @@ function qOut(){
     var typed = prompt('ستنتقل ' + ids.length + ' مريض وسجلاتهم إلى «المحذوفون»:\n\n' + names.join('\n') +
                        (ids.length > names.length ? '\n…' : '') + '\n\nاكتب العدد ' + ids.length + ' للتأكيد:');
     if (String(typed || '').trim() !== String(ids.length)) { toast('لم يتأكد الحذف', true); return; }
-    toast('جارٍ نقل ' + ids.length + ' مريض إلى المحذوفين — لا تغلق الشاشة، قد يأخذ دقيقة أو دقيقتين', false);
+    toast('جارِ نقل ' + ids.length + ' مريض إلى المحذوفين — لا تغلق الشاشة، قد يأخذ دقيقة أو دقيقتين', false);
     call('deleteGroup', { ids: ids, filters: QSTATE.filters, total: (r.total != null ? r.total : ids.length) }).then(function(d){
       toast('نُقلوا: ' + (d && d.deleted || 0) + ' مريض');
       QSTATE.result = null; qOut(); syncAll().catch(function(){});
@@ -3326,10 +3625,10 @@ function attachBind(){
     var f = this.files && this.files[0];
     if (!f) return;
     var st = $('astat');
-    st.textContent = 'جارٍ التجهيز…';
+    st.textContent = 'جارِ التجهيز…';
     prepFile(f).then(function(prep){
       if (prep.error) { st.textContent = prep.error; return; }
-      st.textContent = 'جارٍ الرفع…';
+      st.textContent = 'جارِ الرفع…';
       return call('attachUpload', { patient_id: pid, tab: tab, record_id: rid, filename: prep.name, mime: prep.mime,
         data: prep.data, requestId: uid() }).then(function(d){
         if (!d || !d.saved) { st.textContent = (d && d.errors && (d.errors.data || d.errors.mime || d.errors.filename)) || 'لا يمكنني الرفع'; return; }
@@ -3428,7 +3727,7 @@ function renderMissing(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">البيانات الناقصة</div>' +
     '<button class="link" id="mprint" title="طباعة">🖨</button></div>' +
     '<div id="mbody"><div class="center pad"><span class="spin"></span></div></div>';
-  $('back').onclick = renderSettings;
+  $('back').onclick = backToSettings;
   if ($('mprint')) $('mprint').onclick = printScreen;
   call('dump', { tab: 'new code' }).then(function(d){
     var rows = (d && d.rows) || [];
@@ -3475,7 +3774,7 @@ function renderUsers(){
       '<button id="uadd">إضافة</button>' +
       '<div id="ucodebox" class="hidden" style="margin-top:10px"></div></div>' +
     '<div class="card"><h2 style="margin-top:0">القائمة</h2><div id="ulist"><span class="spin"></span></div></div>';
-  $('back').onclick = renderSettings;
+  $('back').onclick = backToSettings;
   $('uadd').onclick = function(){
     var name = ($('f_uname').value || '').trim(), role = $('f_urole').value;
     if (name.length < 2) { toast('اكتب الاسم', true); return; }
@@ -3544,7 +3843,7 @@ function loadUsers(){
 function renderPending(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">بانتظار المراجعة</div><span style="width:52px"></span></div>' +
     '<div class="card"><div id="plist"><span class="spin"></span></div></div>';
-  $('back').onclick = renderSettings;
+  $('back').onclick = backToSettings;
   call('pendingList', {}).then(function(d){
     var box = $('plist'); if (!box) return;
     var pending = (d && d.entries) || [];
@@ -3576,7 +3875,7 @@ function renderPending(){
 function renderDeleted(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المحذوفون</div><span style="width:52px"></span></div>' +
     '<div class="card"><div id="dlist"><span class="spin"></span></div></div>';
-  $('back').onclick = renderSettings;
+  $('back').onclick = backToSettings;
   call('deletedList', {}).then(function(d){
     var box = $('dlist'); if (!box) return;
     var all = ((d && d.entries) || []).filter(function(e){ return !e.restored_at; });
@@ -3625,8 +3924,9 @@ function renderGuide(){
 }
 
 /* --------------------------------------------------------------- helpers */
-function field(id, label, inputHtml){
+function field(id, label, inputHtml, hint){
   return '<div class="field"><label>' + esc(label) + '</label>' + inputHtml +
+         (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') +
          '<div class="err" id="e_' + id + '"></div></div>';
 }
 function clearErrors(){ Array.prototype.forEach.call(document.querySelectorAll('.err'), function(e){ e.textContent = ''; }); }
@@ -3645,13 +3945,14 @@ function showErrors(errs){
 /* ------------------------------------------------------------------ boot */
 function boot(){
   $('app').innerHTML = '<div class="center pad"><span class="spin"></span>' +
-    '<div class="muted" id="bootMsg" style="margin-top:12px">جارٍ تجهيز التطبيق… الفتحة الأولى تستغرق حتى دقيقة</div></div>';
-  setTimeout(function(){ var m=$('bootMsg'); if (m) m.textContent = 'جارٍ تحميل بيانات المرضى… اترك الشاشة مفتوحة'; }, 9000);
+    '<div class="muted" id="bootMsg" style="margin-top:12px">جارِ تجهيز التطبيق… الفتحة الأولى تستغرق حتى دقيقة</div></div>';
+  setTimeout(function(){ var m=$('bootMsg'); if (m) m.textContent = 'جارِ تحميل بيانات المرضى… اترك الشاشة مفتوحة'; }, 9000);
   call('bootstrap', {}).then(function(d){
     STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
     STATE.counts = d.counts || {}; STATE.next = d.next || {};
     STATE.shared_code = d.shared_code !== false;
     try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next, shared_code: STATE.shared_code })); } catch (e) {}
+    loadIdentity();
     renderHome();
     updateQueueBadge();
     recoverUnsaved();          // anything left from a full device goes back in the queue
@@ -3724,6 +4025,7 @@ setInterval(function(){
 (function start(){
   var bf = document.getElementById('brandfoot');
   if (bf) bf.innerHTML = brandFooter();
+  loadIdentity();                       // branding first: the login screen shows it
   call('status', {}).then(function(d){
     if (d && d.needsSetup) { renderSetup(); return; }
     if (STATE.token) { boot(); return; }
