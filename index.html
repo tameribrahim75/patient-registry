@@ -106,7 +106,8 @@
   .glist li{margin-bottom:6px;font-size:14px;line-height:1.6;color:#1f2937}
   /* صفوف فلتر الاستعلام الحر */
   .qrow{display:grid;grid-template-columns:1fr 1fr 44px;gap:6px;margin-bottom:8px;align-items:center}
-  .qrow select,.qrow input{width:100%;min-width:0;font-size:15px;padding:10px}
+  /* 16px keeps iPhone from zooming the whole page when a field is focused */
+  .qrow select,.qrow input{width:100%;min-width:0;font-size:16px;padding:10px}
   .qrow .qf{grid-column:1/-1}
   .qrow .qx{width:44px;padding:10px 0;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--warn);font-size:16px;cursor:pointer}
   /* أعمدة رأسية: كل عمود بقيمته وفوقه رقمه، والقائمة الطويلة تتزحلق أفقيًا
@@ -116,7 +117,7 @@
   .colchart .colval{font-size:11px;color:#6b7280;line-height:1.2;margin-bottom:3px;white-space:nowrap}
   .colchart .coltrack{height:104px;width:100%;display:flex;align-items:flex-end;justify-content:center}
   .colchart .colbar{display:block;width:100%;max-width:30px;border-radius:5px 5px 0 0;min-height:2px}
-  .colchart .collabel{font-size:10px;color:#374151;margin-top:5px;width:100%;height:2.8em;line-height:1.25;overflow:hidden;text-align:center;word-break:break-word}
+  .colchart .collabel{font-size:11px;color:#374151;margin-top:5px;width:100%;height:2.8em;line-height:1.25;overflow:hidden;text-align:center;word-break:break-word}
   .statcard{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;min-width:0;overflow:hidden}
   .stattitle{font-weight:700;font-size:15px;color:#111827;margin-bottom:6px}
   .statbig{font-size:26px;font-weight:800;color:#0f172a;margin-bottom:4px}
@@ -125,7 +126,9 @@
   .stattable table{border-collapse:collapse;width:100%;min-width:max-content;font-size:14px}
   .stattable th,.stattable td{border-bottom:1px solid #eef2f7;padding:6px 8px;text-align:right;white-space:nowrap}
   .stattable th{background:#f8fafc;font-weight:600;color:#374151}
-  .brandfooter{text-align:center;font-size:12px;color:#9ca3af;padding:16px 0 4px}
+  .brandfooter{text-align:center;font-size:12px;color:#6b7280;padding:16px 0 4px}
+  /* the print header belongs on paper only; on screen it used to sit there empty */
+  .printhead{display:none}
   /* the export is a secondary action: quieter than print and the research export */
   .link.quiet{color:var(--muted);font-weight:500}
   .warnbox{background:#fff5ee;border:1px solid #f3c9b4;color:#8a3a12;border-radius:12px;padding:12px;font-size:14px}
@@ -139,6 +142,10 @@
   .printhead p{margin:2px 0 0;font-size:11px;color:#4b5b70}
   body{background:#fff !important}
   .hdr,.bar,.tabs,.toast,.warnbox,.spin,.attachcard,.attachup,#pattach,.delrec,.link.quiet{display:none !important}
+  /* buttons, fields and the queue badge are screen furniture: never on paper */
+  button,.btn,input,select,textarea,#qbadge,.qrow,.qx{display:none !important}
+  /* a wide table may wrap on paper instead of being cut at the page edge */
+  .stattable th,.stattable td,.colchart .colval{white-space:normal !important}
   .muted,.err{color:#3b4756 !important}
   #app{padding:0 !important;max-width:none !important}
   .card,.statcard{box-shadow:none !important;border:1px solid #d1d5db !important;break-inside:avoid;page-break-inside:avoid}
@@ -218,7 +225,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.9 - مسودة تلقائية للنموذج لا تُفقد - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.0 - حماية الطابور، ومسح النسخة عند إيقاف الحساب - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -228,13 +235,39 @@ function normAr(s){
 function online(){ return navigator.onLine !== false; }
 
 /* ---- offline queue ---- */
-function readQueue(){ try { return JSON.parse(localStorage.getItem('pr_queue') || '[]'); } catch (e) { return []; } }
+function readQueue(){
+  var raw = null;
+  try { raw = localStorage.getItem('pr_queue'); } catch (e) { return []; }
+  if (!raw) return [];
+  try {
+    var q = JSON.parse(raw);
+    return Object.prototype.toString.call(q) === '[object Array]' ? q : [];
+  } catch (e) {
+    // A queue we cannot read used to be answered with [] and then overwritten by
+    // the next save, which lost every waiting record. Keep the broken text in a
+    // separate key and tell the user instead of writing over it.
+    try {
+      localStorage.setItem('pr_queue_broken_' + Date.now(), raw);
+      localStorage.removeItem('pr_queue');
+    } catch (e2) {}
+    if (!window.__qBroken) {
+      window.__qBroken = true;
+      setTimeout(function(){
+        toast('طابور الرفع كان تالفًا: احتفظت بنصه كاملًا في مفتاح pr_queue_broken قبل أي كتابة. راجع «في الانتظار»', true);
+      }, 900);
+    }
+    return [];
+  }
+}
 /* Returns false when the device is out of storage. Swallowing the error made the
    app say «حُفظ» while nothing was written. */
 function writeQueue(q){ try { localStorage.setItem('pr_queue', JSON.stringify(q)); return true; } catch (e) { return false; } }
 function queueFull(){ toast('مساحة التخزين على الجهاز ممتلئة: لم يُحفظ شيء. فرّغ مساحة ثم أعد المحاولة', true); }
-function enqueue(action, payload){
+function enqueue(action, payload, replaceId){
   var q = readQueue();
+  // editing an entry that is already waiting must REPLACE it: pushing a second
+  // copy left two versions of the same patient to be uploaded
+  if (replaceId) q = q.filter(function(it){ return it.id !== replaceId; });
   // an entry belongs to the user who made it: another person signing in on this
   // device must never upload it under their own name and role
   q.push({ id: 'q' + Date.now() + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
@@ -395,23 +428,60 @@ function saveOrQueue(action, payload, onOk){
   return call(action, payload).then(onOk, function(err){
     // NET: no connection. AUTH: the 6-hour session expired mid-entry. Both keep
     // the work on the device instead of throwing the form away.
-    if (err && (err.code === 'NET' || err.code === 'AUTH')) {
-      enqueue(action, payload);
-      if (err.code === 'AUTH') {
-        // the six-hour session expired mid-entry: say so, and open the sign-in
-        toast('انتهت الجلسة — سجّل الدخول من جديد، وكل ما سجلته محفوظ على الجهاز', true);
-        setTimeout(function(){ sessionExpired(); }, 1200);
+    if (err && (err.code === 'NET' || err.code === 'AUTH' || err.code === 'SUSPENDED')) {
+      // a full device used to throw here, before the sign-in screen opened: the
+      // form stayed but there was no way back in. Keep the payload aside instead.
+      var queued = true;
+      try { enqueue(action, payload, STATE.queueEditId); }
+      catch (e2) { queued = stashUnsaved(action, payload); }
+      if (err.code === 'AUTH' || err.code === 'SUSPENDED') {
+        toast(queued
+          ? 'انتهت الجلسة — سجّل الدخول من جديد، وكل ما سجلته محفوظ على الجهاز'
+          : 'انتهت الجلسة والمساحة على الجهاز ممتلئة. البيانات ظاهرة في النموذج — انسخها، ثم سجّل الدخول', true);
+        setTimeout(function(){ sessionExpired(err.code === 'SUSPENDED'); }, 1200);
       }
-      return onOk({ queued: true, reason: err.code });
+      return onOk({ queued: queued, reason: err.code });
     }
     throw err;
   });
 }
 
 /* The session ended but the work is on the device: drop the token, keep the queue. */
-function sessionExpired(){
+function stashUnsaved(action, payload){
+  // last resort when the queue itself cannot be written: one pending save, so a
+  // dead session plus a full device does not throw the entry away
+  try {
+    localStorage.setItem('pr_unsaved', JSON.stringify({ action: action, payload: payload, ts: new Date().toISOString() }));
+    return true;
+  } catch (e) { return false; }
+}
+function recoverUnsaved(){
+  // after a sign-in, a save that could not even be queued goes back in the queue
+  var d = null;
+  try { d = JSON.parse(localStorage.getItem('pr_unsaved') || 'null'); } catch (e) { d = null; }
+  if (!d || !d.action) return;
+  try { localStorage.removeItem('pr_unsaved'); } catch (e) {}
+  try { enqueue(d.action, d.payload); toast('رجّعت السجل الذي لم يُحفظ قبل تسجيل الدخول إلى قائمة الانتظار'); } catch (e) {}
+}
+
+/* A suspended account must not leave patient data readable on the device: the
+   local copy is wiped as soon as the server says the account was stopped. */
+function wipeLocalCopy(){
+  try {
+    localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
+    localStorage.removeItem('pr_db_at'); localStorage.removeItem('pr_queue');
+    localStorage.removeItem('pr_draft_patient'); localStorage.removeItem('pr_unsaved');
+  } catch (e) {}
+  try { if (window.LDB && LDB.clearAll) LDB.clearAll().catch(function(){}); } catch (e) {}
+}
+function sessionExpired(suspended){
   STATE.token = ''; STATE.user = ''; STATE.role = '';
   localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
+  if (suspended) {
+    wipeLocalCopy();
+    renderGate('تم إيقاف هذا الحساب. مسحت نسخة البيانات من هذا الجهاز. راجع المدير.');
+    return;
+  }
   renderGate('انتهت الجلسة. ادخل من جديد وكل ما سجلته سيرفع تلقائيًا.');
 }
 
@@ -735,7 +805,7 @@ function renderGate(msg){
     if (!c) return;
     $('go').disabled = true; $('go').textContent = '...';
     call('login', { code: c }).then(function(d){
-      setSession(d); boot();
+      setSession(d); recoverUnsaved(); boot();
     }).catch(function(e){
       $('go').disabled = false; $('go').textContent = 'دخول';
       $('gateErr').textContent = e.message || 'الكود غلط';
@@ -818,7 +888,7 @@ function renderHome(){
     });
   };
   if ($('newp')) $('newp').onclick = function(){ renderPatientForm(null); };
-  $('xlsx').onclick = function(){ exportExcel($('xlsx')); };
+  if ($('xlsx')) $('xlsx').onclick = function(){ exportExcel($('xlsx')); };
   $('stats').onclick = function(){ renderStats(); };
   $('qry').onclick = renderQuery;
   $('guide').onclick = renderGuide;
@@ -2056,8 +2126,8 @@ function renderSettings(){
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
       '<p class="muted" id="dbinfo">جارٍ التحميل…</p>' +
       '<button class="ghost" id="dbsync">تحديث قاعدة البيانات</button>' +
-      '<button class="ghost" id="xl2" style="margin-top:10px">تصدير إكسل (.xlsx)</button>' +
-      '<button class="ghost" id="xlin" style="margin-top:10px">استيراد إكسل (.xlsx)</button>' +
+      (roleAtLeast('author') ? '<button class="ghost" id="xl2" style="margin-top:10px">تصدير إكسل (.xlsx)</button>' : '') +
+      (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">استيراد إكسل (.xlsx)</button>' : '') +
       '<input type="file" id="xlfile" accept=".xlsx" style="display:none">' +
       '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
       '<div id="xlpreview"></div>' +
@@ -2211,8 +2281,8 @@ function renderSettings(){
   if ($('users')) $('users').onclick = renderUsers;
   if ($('trash')) $('trash').onclick = renderDeleted;
   dbInfo();
-  $('xl2').onclick = function(){ exportExcel($('xl2')); };
-  $('xlin').onclick = function(){ $('xlfile').click(); };
+  if ($('xl2')) $('xl2').onclick = function(){ exportExcel($('xl2')); };
+  if ($('xlin')) $('xlin').onclick = function(){ $('xlfile').click(); };
   $('xlfile').onchange = function(){
     var f = this.files && this.files[0];
     if (!f) return;
@@ -2260,17 +2330,26 @@ function renderSettings(){
       .catch(function(e){ toast(e.message || 'مشكلة', true); });
   };
   $('out').onclick = function(){
-    var pending = readQueue().length;
-    if (pending) {
-      // signing out wipes the device copy; anything not uploaded would be lost
-      toast('فيه ' + pending + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط «تحديث» لرفعها قبل الخروج', true);
+    var all = readQueue();
+    // another person's entry is not this user's to lose, and it stays on the
+    // device; a refused entry can never be uploaded, so it warns instead of
+    // locking the door the way it used to
+    var mine = all.filter(function(it){ return (!it.by || it.by === STATE.user) && it.status !== 'held'; });
+    var waiting = mine.filter(function(it){ return it.status !== 'failed'; });
+    var failed = mine.filter(function(it){ return it.status === 'failed'; });
+    if (waiting.length) {
+      toast('فيه ' + waiting.length + ' سجل لم يُرفع بعد. اتصل بالإنترنت واضغط «تحديث» لرفعها قبل الخروج', true);
       return;
     }
+    if (failed.length && !confirm('فيه ' + failed.length + ' سجل مرفوض لن يُرفع، وسيُمسح من هذا الجهاز عند الخروج. متابعة؟')) return;
     if (!confirm('الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟')) return;
     call('logout', {}).catch(function(){});
     STATE.token = ''; STATE.user = ''; STATE.role = '';
     localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
-    localStorage.removeItem('pr_queue'); localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
+    // entries made by someone else on this device survive this user's sign-out
+    var keep = readQueue().filter(function(it){ return it.by && it.by !== STATE.user; });
+    if (keep.length) writeQueue(keep); else localStorage.removeItem('pr_queue');
+    localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
     localStorage.removeItem('pr_db_at');
     LDB.clearAll().catch(function(){}).then(function(){ renderGate(); }, function(){ renderGate(); });
   };
@@ -3242,8 +3321,14 @@ function renderPending(){
     Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function(b){
       b.onclick = function(){
         var r = pending[Number(b.getAttribute('data-i'))];
-        var act = b.getAttribute('data-a') === '1' ? 'approveEntry' : 'rejectEntry';
-        call(act, { tab: r.tab, id: r.id }).then(function(){ toast('تم'); renderPending(); }).catch(handle);
+        var yes = b.getAttribute('data-a') === '1';
+        var act = yes ? 'approveEntry' : 'rejectEntry';
+        // «رفض» sat one tap away from «اعتماد»: a rejected entry leaves the list
+        // and looks deleted, so it asks first
+        if (!yes && !confirm('رفض إدخال «' + (r.name || r.id) + '»؟ لن يظهر في السجل بعد ذلك.')) return;
+        b.disabled = true;
+        call(act, { tab: r.tab, id: r.id }).then(function(){ toast(yes ? 'تم الاعتماد' : 'تم الرفض'); renderPending(); })
+          .catch(function(e){ b.disabled = false; handle(e); });
       };
     });
   }).catch(handle);
