@@ -264,6 +264,7 @@ function ico(name, size){
     search: '<circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 10.2 13.6 13.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     download: '<path d="M8 2v7.5M4.8 6.6 8 9.9l3.2-3.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 12.5v1.2h11v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     print: '<rect x="4" y="2.5" width="8" height="4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="6.5" width="12" height="5.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4.5" y="10.5" width="7" height="3" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    share: '<circle cx="12.2" cy="3.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="3.8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12.2" cy="12.4" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7.1 10.5 4.5M5.5 8.9 10.5 11.5" stroke="currentColor" stroke-width="1.4"/>',
     trash: '<path d="M3.5 4.5h9M6.5 4.5V2.8h3v1.7M4.6 4.5l.6 9h5.6l.6-9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
     lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/>',
     clock: '<circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
@@ -443,7 +444,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.14.0';
+var VERSION = '1.15.0';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -4121,7 +4122,9 @@ function renderGuide(){
   // the guide describes the whole app, including the administrator's own screens:
   // it is his, and the route is closed here as well as on the home screen
   if (!roleAtLeast('administrator')) { renderHome(); return; }
-  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">دليل الاستخدام</div><span style="width:52px"></span></div>';
+  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">دليل الاستخدام</div>' +
+    '<button class="link" id="gshare" title="مشاركة الدليل">' + ico('share') + 'مشاركة</button>' +
+    '<button class="link" id="gprint" title="طباعة">' + ico('print') + 'طباعة/PDF</button></div>';
   h += '<p class="sub">تعليمات التشغيل والعمل — مكتوبة من سلوك التطبيق نفسه.</p>';
   GUIDE.forEach(function(sec, i){
     h += '<div class="card"><div class="stattitle">' + (i + 1) + '. ' + esc(sec.t) + '</div><ul class="glist">' +
@@ -4129,6 +4132,50 @@ function renderGuide(){
   });
   $('app').innerHTML = h;
   $('back').onclick = renderHome;
+  if ($('gprint')) $('gprint').onclick = printScreen;
+  if ($('gshare')) $('gshare').onclick = shareGuide;
+}
+
+/* One share action for the whole operating guide: the PDF that ships beside the page
+   goes to the device's share sheet, and where there is none it is saved and the
+   message to paste with it is copied. Nothing about the registry leaves the device
+   except this file, which carries no data. */
+function guideShareText(){
+  return 'دليل الاستخدام وتعليمات العمل — سجل المرضى\n' + BUILD +
+         '\nhttps://tameribrahim75.github.io/patient-registry/';
+}
+function copyText(t){
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function(){});
+    var ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  } catch (e) {}
+  return Promise.resolve();
+}
+function shareGuide(){
+  var name = 'registry-guide.pdf';
+  var text = guideShareText();
+  fetch('guide.pdf', { cache: 'no-store' }).then(function(r){
+    if (!r.ok) throw new Error('no-file');
+    return r.blob();
+  }).then(function(bl){
+    var f = null;
+    try { f = new File([bl], name, { type: 'application/pdf' }); } catch (e) { f = null; }
+    if (f && navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) {
+      return navigator.share({ files: [f], title: 'دليل الاستخدام', text: text }).then(function(){
+        toast('تم فتح مشاركة دليل الاستخدام');
+      }).catch(function(){ /* the user closed the sheet: not an error */ });
+    }
+    downloadBlob(bl, name);
+    copyText(text);
+    toast('حُفظ دليل الاستخدام PDF — أرسله من واتساب أو البريد، والنص جاهز في الحافظة');
+  }).catch(function(){
+    // no file shipped with this build: the print route always works
+    printScreen();
+  });
 }
 
 /* --------------------------------------------------------------- helpers */
