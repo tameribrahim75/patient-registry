@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.12 - إيقاف تبويب MDT مؤقتًا (بياناته كما هي) - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.13 - إصلاحات مراجعة كلود: شاشة الاسم المشابه، الأدوار، الطباعة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -852,7 +852,7 @@ function govOpts(selected){
 /* ------------------------------------------------------------------ gate */
 var ROLE_RANK = { administrator: 5, editor: 4, author: 3, contributor: 2, subscriber: 1 };
 function myRole(){ return STATE.role || 'subscriber'; }
-function roleAtLeast(r){ return (ROLE_RANK[myRole()] || 5) >= (ROLE_RANK[r] || 99); }
+function roleAtLeast(r){ return (ROLE_RANK[myRole()] || 0) >= (ROLE_RANK[r] || 99); }
 function roleName(r){
   return ({ administrator: 'مدير', editor: 'محرر', author: 'كاتب', contributor: 'مساهم', subscriber: 'قراءة فقط' })[r] || r;
 }
@@ -971,7 +971,7 @@ function renderHome(){
     '<div class="row" style="margin-bottom:14px">' +
       '<button class="ghost" id="stats" style="margin:0">' + ico('stats') + 'إحصائيات</button>' +
       '<button class="ghost" id="qry" style="margin:0">' + ico('search') + 'استعلام حر</button>' +
-      '<button class="ghost" id="xlsx" style="margin:0">' + ico('download') + 'تصدير إكسل</button>' +
+      (roleAtLeast('author') ? '<button class="ghost" id="xlsx" style="margin:0">' + ico('download') + 'تصدير إكسل</button>' : '') +
     '</div>' +
     '<div id="results"></div>' +
     (roleAtLeast('author') ? '<button class="link" id="sumBtn" style="margin-top:18px">+ حالة بدون رقم ملف</button>' : '') +
@@ -1148,12 +1148,12 @@ function renderPatient(){
       (p.stage ? '<dt>Stage</dt><dd dir="ltr">' + esc(p.stage) + '</dd>' : '') +
       (p.grade ? '<dt>Grade</dt><dd dir="ltr">' + esc(p.grade) + '</dd>' : '') +
     '</dl></div>' +
-    '<div class="tabs">' +
+    (roleAtLeast('contributor') ? '<div class="tabs">' +
       '<button data-k="surgery">' + ICON.surgery + 'عملية جراحية</button>' +
       '<button data-k="pathology">' + ICON.pathology + 'باثولوجي</button>' +
       '<button data-k="chemo">' + ICON.chemo + 'كيماوي</button>' +
-      '<button data-k="mdt">' + ICON.mdt + 'MDT</button>' +
-    '</div>' +
+      (TAB_ON.mdt ? '<button data-k="mdt">' + ICON.mdt + 'MDT</button>' : '') +
+    '</div>' : '') +
     attachCard(p.patient_id, '', '') +
     timelineCard(p, r) +
     section('العمليات', r.surgery, 'surgery') +
@@ -1187,7 +1187,7 @@ function renderPatient(){
     b.onclick = function(){ renderRecordForm(b.getAttribute('data-k'), null); };
   });
   bindRecordDelete();
-  Array.prototype.forEach.call($('app').querySelectorAll('.rec'), function(el){
+  if (roleAtLeast('author')) Array.prototype.forEach.call($('app').querySelectorAll('.rec'), function(el){
     el.style.cursor = 'pointer';
     el.onclick = function(){
       var kind = el.getAttribute('data-kind');
@@ -1267,6 +1267,27 @@ function draftRead() {
   } catch (e) { return null; }
 }
 function draftClear() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+
+/* A save that fails while the «اسم مشابه» screen is up used to leave its button
+   stuck on «جارٍ الحفظ…»: the form was gone, so there was nowhere to show the
+   errors and nothing to switch the button back on. The typed values come back
+   with the errors beside them, whichever screen the save started from. */
+function saveFailBack(data, errors){
+  if ($('f_name') && $('save')) { $('save').disabled = false; showErrors(errors || {}); return; }
+  STATE.prefill = data;
+  renderPatientForm(null);
+  showErrors(errors || {});
+}
+
+/* The values of a new patient stay in the draft after the user records on the
+   matched patient. «مريض جديد» would offer them again and could produce a second
+   file, so the draft is offered for deletion once, at the point the work moved on. */
+function askDupDraft(){
+  STATE.dupBack = null;
+  var d = draftRead();
+  if (!d || !d.name) return;
+  if (confirm('كنت بدأت تسجّل مريضًا جديدًا:\n\n' + d.name + '\n\nأمسح البيانات دي؟')) draftClear();
+}
 
 function renderPatientForm(p){
   // a queued EDIT of an existing patient must keep its identity: opening it as a
@@ -1403,7 +1424,7 @@ function renderPatientForm(p){
         if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: سُجّل المريض على الجهاز وسيُرفع تلقائيًا');
         renderHome(); return;
       }
-      if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
+      if (!d.saved) { saveFailBack(data, d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast(roleAtLeast('author') ? ('تم الحفظ · ' + ltr(d.patient.patient_id))
         : ('اتحفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ومش هيظهر في البحث قبل كده'));
@@ -1411,9 +1432,9 @@ function renderPatientForm(p){
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
       if (STATE.queueEditId) { dropFromQueue(STATE.queueEditId); STATE.queueEditId = null; }
       STATE.prefillOriginal = null;
-      draftClear();
+      if (STATE.dupBack) askDupDraft(); else if (isNew) draftClear();
       openPatient(d.patient.patient_id, true);
-    }).catch(function(e){ var sb2 = $('save'); if (sb2) sb2.disabled = false; handle(e); });
+    }).catch(function(e){ saveFailBack(data, null); handle(e); });
     }
   };
 }
@@ -1526,6 +1547,7 @@ function renderRecordForm(kind, editing){
       if (!d.saved) { var sb1 = $('save'); if (sb1) sb1.disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast('تم الحفظ · ' + ltr(d.id));
+      if (STATE.dupBack) askDupDraft();
       // the record list on screen is now out of date: fetch it again, always
       STATE.records = null; STATE.recordsFor = null;
       if (again) { renderRecordForm(kind, null); return; }
@@ -1764,8 +1786,6 @@ function statsData(){
   var per = recsPerPatient();
   d.freq = tally(P, function(p){ var n = per[p.patient_id] || 0; return n === 0 ? 'بدون سجلات' : n === 1 ? 'سجل واحد' : n === 2 ? 'سجلان' : '٣ سجلات أو أكثر'; });
   d.freqAvg = P.length ? (R.length / P.length) : 0;
-  d.topPatients = P.map(function(p){ return [p.name, per[p.patient_id] || 0, p.patient_id]; })
-    .sort(function(a, b){ return b[1] - a[1]; }).slice(0, 10);
   // cross tables
   var topTumors = pairs(d.tumor, 6).map(function(x){ return x[0]; });
   d.crossTumorAge = topTumors.map(function(t){
@@ -1964,9 +1984,6 @@ function renderStats(){
       svgBars(pairs(d.recsByKind), '#334155'));
     body += statCard('معدل التردد', (Math.round(d.freqAvg * 100) / 100) + ' سجل لكل مريض',
       'متوسط عدد السجلات المسجلة لكل مريض', svgBars(pairs(d.freq), '#0f766e'));
-    if (STATS.records.length) body += statCard('أكثر ١٠ مرضى تكرارًا', null, 'أعلى عشرة بعدد السجلات', '',
-      '<div class="stattable"><table><tr><th>الاسم</th><th>عدد السجلات</th></tr>' +
-      d.topPatients.map(function(t){ return '<tr><td>' + esc(t[0]) + '</td><td>' + t[1] + '</td></tr>'; }).join('') + '</table></div>', 'noprints');
     // cross tables
     var ageCols = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80+','غير مسجل'];
     body += statCard('نوع الورم × العمر', null, 'أعلى ٦ أنواع',
@@ -1997,8 +2014,7 @@ function exportStats(){
       { name: 'تصنيف المرض', rows: rowsOf(pairs(d.disease), 'التصنيف', 'عدد المرضى') },
       { name: 'الحالة', rows: rowsOf(pairs(d.status), 'الحالة', 'عدد المرضى') },
       { name: 'السجلات', rows: rowsOf(pairs(d.recsByKind), 'النوع', 'عدد السجلات') },
-      { name: 'التردد', rows: rowsOf(pairs(d.freq), 'عدد السجلات', 'عدد المرضى') },
-      { name: 'أكثر المرضى', rows: [['الاسم','عدد السجلات','رقم الملف']].concat(d.topPatients.map(function(t){ return [t[0], t[1], t[2]]; })) }
+      { name: 'التردد', rows: rowsOf(pairs(d.freq), 'عدد السجلات', 'عدد المرضى') }
     ];
     var stamp = new Date().toISOString().slice(0, 10);
     downloadBlob(buildXlsx(sheets), 'registry-stats-' + stamp + '.xlsx');
@@ -2288,7 +2304,7 @@ function dbInfo(){
 function renderSettings(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إعدادات</div><span style="width:52px"></span></div>' +
-    (STATE.shared_code === false
+    (roleAtLeast('administrator') ? (STATE.shared_code === false
       ? '<div class="card"><h2 style="margin-top:0">كود الدخول المشترك</h2>' +
         '<p class="muted" style="margin:0">اتقفل نهائيًا بعد إنشاء حساب مدير باسمه. الدخول بقى بأكواد المستخدمين: ' +
         'الإعدادات ← المستخدمون ← «كود جديد» لأي مستخدم.</p></div>'
@@ -2297,7 +2313,7 @@ function renderSettings(){
         field('old', 'الكود الحالي', '<input id="f_old" type="tel" inputmode="numeric">') +
         field('new', 'الكود الجديد', '<input id="f_new" type="tel" inputmode="numeric">') +
         '<button id="chg">تغيير</button>' +
-      '</div>') +
+      '</div>') : '') +
     '<div class="card">' +
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
       '<p class="muted" id="dbinfo">جارٍ التحميل…</p>' +
@@ -2314,8 +2330,8 @@ function renderSettings(){
       '<ol style="font-size:13px;line-height:1.9;padding-inline-start:20px">' +
         '<li>افتح script.google.com من حسابك ← New project.</li>' +
         '<li>الصق ملف التطبيق الذي سيصلك (ملف واحد يحتوي على كل شيء).</li>' +
-        '<li>Run ← اختر SETUP ← authorize مرة واحدة ← Allow. (سينشئ السكربت ملف بيانات جديد باسم «سجل المرضى — البيانات» في درايفك.)</li>' +
-        '<li>Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone ← Deploy.</li>' +
+        '<li><bdi dir="ltr">Run</bdi> ← اختر <bdi dir="ltr">SETUP</bdi> ← <bdi dir="ltr">authorize</bdi> مرة واحدة ← <bdi dir="ltr">Allow</bdi>. (سينشئ السكربت ملف بيانات جديد باسم «سجل المرضى — البيانات» في درايفك.)</li>' +
+        '<li><bdi dir="ltr">Deploy</bdi> ← <bdi dir="ltr">New deployment</bdi> ← <bdi dir="ltr">Web app</bdi> ← <bdi dir="ltr">Execute as: Me</bdi> ← <bdi dir="ltr">Who has access: Anyone</bdi> ← <bdi dir="ltr">Deploy</bdi>.</li>' +
         '<li>انسخ لينك /exec الذي سيظهر والصقه أدناه.</li>' +
       '</ol>' +
       '<button class="ghost" id="copyinstall" style="margin-bottom:10px">انسخ ملف التطبيق (للصق في المشروع الجديد)</button>' +
