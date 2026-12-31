@@ -309,7 +309,7 @@ function paintBrandHome(){
     if (document.getElementById('bootMsg') || document.getElementById('sgo') || document.getElementById('gateErr')) return;
     var chip = document.createElement('div');
     chip.className = 'orgchip';
-    chip.title = 'الصفحة الرئيسية';
+    chip.title = 'Home';
     chip.innerHTML = (logos.length ? '<img src="' + logos[0] + '" alt="">' : '') +
                      (idn.org_name ? '<span>' + esc(idn.org_name) + '</span>' : '');
     chip.onclick = function(){ STATE.dupBack = null; STATE.lastQuery = STATE.lastQuery || ''; renderHome(); };
@@ -421,7 +421,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var BUILD = 'الإصدار 1.11.2 - تصفح النتائج والعودة للرئيسية - 31 ديسمبر 2026';
+var BUILD = 'Version 1.11.2 - paging through results and back to home - 31 December 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -2590,15 +2590,15 @@ function bindDataSource(){
   call('dataSource', {}).then(draw).catch(handle);
   if ($('xlsgo')) $('xlsgo').onclick = function(){
     var v = ($('f_xls').value || '').trim();
-    if (!v) { toast('الصق رابط ملف الإكسل أولًا', true); return; }
+    if (!v) { toast('Paste the Excel file link first', true); return; }
     var st = $('xlsstatus'), b = $('xlsgo');
-    b.disabled = true; st.textContent = 'يجلب الملف من درايف…';
+    b.disabled = true; st.textContent = 'Fetching the file from Drive…';
     call('excelFetch', { link: v }).then(function(d){
-      if (!d || !d.b64) throw { message: 'لم يصل الملف' };
-      st.textContent = 'قُرئ «' + d.name + '» (' + Math.round((d.size || 0) / 1024) + ' كيلوبايت) — جارِ النسخ الاحتياطي…';
+      if (!d || !d.b64) throw { message: 'The file did not arrive' };
+      st.textContent = 'Read «' + d.name + '» (' + Math.round((d.size || 0) / 1024) + ' KB) — backing up…';
       // a backup first: an import that touches hundreds of rows must be undoable
       return call('backupNow', {}).then(function(){
-        st.textContent = 'جارِ قراءة الأوراق ومقارنتها بالبيانات الحالية…';
+        st.textContent = 'Reading the sheets and comparing them with the current data…';
         var bin = atob(d.b64), bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var file = new File([bytes], d.name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -2607,7 +2607,7 @@ function bindDataSource(){
       });
     }).catch(function(e){
       b.disabled = false;
-      st.textContent = (e && (e.message || e.code)) ? (e.message || 'تعذر جلب الملف') : 'تعذر جلب الملف';
+      st.textContent = (e && (e.message || e.code)) ? (e.message || 'The file could not be fetched') : 'The file could not be fetched';
       if (e && e.code) handle(e);
     });
   };
@@ -2782,10 +2782,10 @@ function renderSettings(){
       '<button class="ghost" id="dssave">Check and change the source</button>' +
       '<p class="muted" id="dsnote" style="font-size:12px;margin-top:8px"></p>' +
       '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">' +
-      '<h2 style="margin:0 0 6px">تحديث من ملف إكسل</h2>' +
-      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">اختر ملف .xlsx من أي درايف تملكه. يُقرأ ويُعرض ما سيتغير قبل أي كتابة، وتُؤخذ نسخة احتياطية أولًا، والبيانات تبقى في ملف جوجل شيت نفسه.</p>' +
-      field('xls', 'رابط ملف الإكسل (.xlsx) على درايف', '<input id="f_xls" dir="ltr" placeholder="https://drive.google.com/file/d/...">') +
-      '<button class="ghost" id="xlsgo">اجلب الملف واعرض التغييرات</button>' +
+      '<h2 style="margin:0 0 6px">Update from an Excel file</h2>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">Choose an .xlsx file from any Drive you own. It is read and the changes are shown before anything is written, a backup is taken first, and the data stays in the Google Sheet itself.</p>' +
+      field('xls', 'Excel file link (.xlsx) on Drive', '<input id="f_xls" dir="ltr" placeholder="https://drive.google.com/file/d/...">') +
+      '<button class="ghost" id="xlsgo">Fetch the file and show the changes</button>' +
       '<p class="muted" id="xlsstatus" style="font-size:12.5px;margin-top:8px"></p>' +
       '<div id="xlpreview"></div>' +
     '</div>' : '') +
@@ -3252,7 +3252,7 @@ function renderQuery(){
         '<p>' + esc(qFilterText(res.filters)) +
           (res.g1 ? ' · grouped by: ' + esc(qLabel(res.g1)) + (res.g2 ? ' × ' + esc(qLabel(res.g2)) : '') : '') + '</p>' +
         '<p>Count: ' + esc(n) + ' · printed: ' + esc(shown) + ' rows' +
-          (n > shown ? ' (الجدول في الصفحة ' + ((QSTATE.page || 0) + 1) + ' of ' + Math.max(1, Math.ceil(n / QPER)) + '، والملف المصدَّر فيه الكل)' : '') +
+          (n > shown ? ' (the table on page ' + ((QSTATE.page || 0) + 1) + ' of ' + Math.max(1, Math.ceil(n / QPER)) + ', and the exported file holds every row)' : '') +
           ' · ' + esc(new Date().toLocaleString('en-GB')) + '</p>';
     }
     printScreen();
@@ -3417,7 +3417,7 @@ function qOut(){
     }).join('') + '</table></div>' +
     (pages > 1 ? '<div class="row" style="justify-content:space-between;margin-top:10px">' +
       '<button class="ghost" id="q_prev" style="margin:0"' + (page === 0 ? ' disabled' : '') + '>‹ السابق</button>' +
-      '<span class="muted" style="font-size:13px">صفحة ' + (page + 1).toLocaleString('en-GB') + ' of ' + pages.toLocaleString('en-GB') + '</span>' +
+      '<span class="muted" style="font-size:13px">Page ' + (page + 1).toLocaleString('en-GB') + ' of ' + pages.toLocaleString('en-GB') + '</span>' +
       '<button class="ghost" id="q_next" style="margin:0"' + (page >= pages - 1 ? ' disabled' : '') + '>التالي ›</button>' +
     '</div>' : '') + '</div>';
   out.innerHTML = h;
