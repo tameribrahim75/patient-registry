@@ -150,7 +150,7 @@
      the tone every other status line («جارِ التحميل…») and the .muted text use */
   /* his steering: the running lines stay small and quiet — the faint grey the
      credit line wears, not the heavier text grey */
-  .splashMsg{font-size:11.5px;color:var(--muted);line-height:1.7;max-width:320px}
+  .splashMsg{font-size:11.5px;color:var(--muted);opacity:.55;line-height:1.7;max-width:320px}
   /* the running lines of the opening screen: one sentence per line, never one long line */
   .splashMsg .splashLine{display:block}
   .splashMsg .splashLine + .splashLine{margin-top:3px}
@@ -465,7 +465,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.16.4';
+var VERSION = '1.16.5';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
