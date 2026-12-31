@@ -465,7 +465,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.17.1';
+var VERSION = '1.17.2';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
