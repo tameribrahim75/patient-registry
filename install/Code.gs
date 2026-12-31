@@ -472,16 +472,8 @@ function ensureColumns_() {
   if (!sh) return;
   var have = Math.max(sh.getLastColumn(), 1);
   if (have >= need) return;
-  var last = sh.getLastRow();
-  if (last >= 1) {
-    // a value sitting under a would-be new header must never be overwritten
-    var row1 = sh.getRange(1, 1, 1, have).getValues()[0];
-    var empty = row1.every(function (v) { return L.clean(v) === ''; });
-    if (!empty && have > 0) {
-      var probe = sh.getRange(1, 1, 1, need).getValues()[0];
-      for (var i = have; i < need; i++) if (L.clean(probe[i]) !== '') return;
-    }
-  }
+  // a column the sheet does not have yet cannot hold a value, so there is nothing
+  // to check before extending: just write the new headers after the last one
   sh.getRange(1, have + 1, 1, need - have).setValues([(HEADERS['new code'] || []).slice(have, need)]);
   try { log_('add-columns', 'new code', '', '', (HEADERS['new code'] || []).slice(have, need).join(', ')); } catch (e) {}
 }
@@ -1057,8 +1049,15 @@ function readRows_(name) {
   var sh = sheet_(name);
   var last = sh.getLastRow();
   if (last < 2) return [];
-  var cols = Math.max(sh.getLastColumn(), HEADERS[name] ? HEADERS[name].length : 1);
-  return sh.getRange(2, 1, last - 1, cols).getValues();
+  // Never ask for more columns than the sheet actually has: a header that was not
+  // extended yet must give empty cells, not an exception that stops every read.
+  var want = (HEADERS[name] || []).length || 1;
+  var cols = Math.max(sh.getLastColumn(), 1);
+  var rows = sh.getRange(2, 1, last - 1, cols).getValues();
+  if (cols < want) {
+    rows.forEach(function (r) { while (r.length < want) r.push(''); });
+  }
+  return rows;
 }
 
 /** One column's values (1-based index) - a single-range read, cheap on big tabs. */
