@@ -225,7 +225,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.1 - مسح النسخة عند أي انتهاء جلسة، والطابور يبقى - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.2 - إيقاف المستخدم يلغي كوده، والتفعيل يصدر كودًا جديدًا - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -3312,7 +3312,18 @@ function loadUsers(){
           call('regenUserCode', { name: name }).then(function(r){ showUserCode(r.name, r.code); }).catch(handle);
           return;
         }
-        call('setUserActive', { name: name, active: b.getAttribute('data-a') === '1' }).then(loadUsers).catch(handle);
+        var turningOn = b.getAttribute('data-a') === '1';
+        if (!turningOn && !confirm('إيقاف «' + name + '» يلغي كوده وجلسته الحالية. متابعة؟')) return;
+        b.disabled = true;
+        call('setUserActive', { name: name, active: turningOn }).then(function(d){
+          loadUsers();
+          if (d && d.code) {
+            // reactivation mints a new code; the old one is dead, so show it once
+            alert('كود جديد لـ «' + name + '»:\n\n' + d.code + '\n\nالكود القديم لم يعد يعمل. اكتبه له الآن.');
+          } else {
+            toast('تم إيقاف الحساب وإلغاء كوده');
+          }
+        }).catch(function(e){ b.disabled = false; handle(e); });
       };
     });
   }).catch(handle);
