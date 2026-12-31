@@ -104,6 +104,7 @@
   .icobtn:active{opacity:.65}
   .icobtn svg{display:block}
   .icobtn .icoword{font-size:12.5px}
+  .icobtn.busy{opacity:.5}
   /* the two secondary actions share one row and one width */
   .actgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
   .actgrid .ghost{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;width:100%}
@@ -333,6 +334,26 @@ var STATE = { identity: null, token: localStorage.getItem(TOKEN_KEY) || '',
 
 function $(id){ return document.getElementById(id); }
 
+/* A button that is working says so without changing its shape: a word button
+   swaps its label, an icon button keeps its icon (writing a word into the header
+   used to widen the row and drop the Excel mark for good). */
+function btnBusy(btn, label){
+  if (!btn) return;
+  if (btn.getAttribute('data-orig') === null) btn.setAttribute('data-orig', btn.innerHTML);
+  btn.disabled = true;
+  if (btn.classList.contains('icobtn')) {
+    btn.classList.add('busy');
+    btn.setAttribute('aria-label', label); btn.title = label;
+  } else { btn.textContent = label; }
+}
+function btnDone(btn){
+  if (!btn) return;
+  btn.disabled = false;
+  btn.classList.remove('busy');
+  var orig = btn.getAttribute('data-orig');
+  if (orig !== null) { btn.innerHTML = orig; btn.removeAttribute('data-orig'); }
+}
+
 /* ---- identity card (stage 16) -------------------------------------------
    The organisation's name, logos and colours live on the server and are kept on
    the device too, so the login screen and the header still carry them offline.
@@ -491,7 +512,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.19.2';
+var VERSION = '1.19.3';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -1338,15 +1359,15 @@ function renderHome(){
   $('sync').onclick = function(){
     var b = $('sync');
     if (!online()) { toast('No internet — refreshing needs a connection', true); return; }
-    b.disabled = true; b.textContent = '…';
+    btnBusy(b, 'e');
     syncQueue().then(function(){
-      return syncAll(function(i, n, tab){ var e = $('sync'); if (e) e.textContent = i + '/' + n; });
+      return syncAll(function(i, n, tab){ if (b) b.title = i + '/' + n; });
     }).then(function(){
-      b.disabled = false; b.innerHTML = ico('refresh') + 'Refresh';
+      btnDone(b);
       var n = (STATE.counts && STATE.counts['new code']) || '';
       toast('Refreshed' + (n ? ' · ' + n + ' patients' : ''));
     }).catch(function(){
-      b.disabled = false; b.innerHTML = ico('refresh') + 'Refresh';
+      btnDone(b);
       toast('The refresh stopped, try again', true);
     });
   };
@@ -2471,7 +2492,7 @@ function colLetters(i){
   return s2;
 }
 function exportExcel(btn){
-  if (btn) { btn.disabled = true; btn.textContent = 'Preparing the file…'; }
+  btnBusy(btn, 'Preparing the file…');
   Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
     var patients = r[0].slice().sort(function(a, b){ return String(a.patient_id).localeCompare(String(b.patient_id)); });
     var recs = r[1];
@@ -2495,10 +2516,10 @@ function exportExcel(btn){
     ];
     var stamp = new Date().toISOString().slice(0, 10);
     downloadBlob(buildXlsx(sheets), 'registry-patients-' + stamp + '.xlsx');
-    if (btn) { btn.disabled = false; btn.textContent = 'Export Excel'; }
+    btnDone(btn);
     toast('Excel file downloaded (' + patients.length + ' patients)');
   }).catch(function(e){
-    if (btn) { btn.disabled = false; btn.textContent = 'Export Excel'; }
+    btnDone(btn);
     toast('Export failed', true);
   });
 }
