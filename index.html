@@ -367,7 +367,7 @@ function printOrgHead(){
    printed page beside the organisation's own identity. */
 function printBrandBlock(){
   return '<div class="printbrand"><img src="' + LOGO_B64 + '" alt="Thraksat">' +
-         '<span>Created by Thraksat</span></div>';
+         '<span>Created by @Thraksat</span></div>';
 }
 function ensurePrintBrand(){
   try {
@@ -434,7 +434,15 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.13.0 - شاشة افتتاحية بشعار المركز - 31 ديسمبر 2026';
+var VERSION = '1.13.1';
+/* the date on the version line is the day the screen was opened, never a build date */
+function buildLine(){
+  var d = new Date(), s;
+  try { s = d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  catch (e) { s = d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
+  return 'الإصدار ' + VERSION + ' - ' + s;
+}
+var BUILD = buildLine();
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -2217,7 +2225,7 @@ function migrateAll(){
 
 function brandFooter(){
   return '<div class="brandfooter"><img src="' + LOGO_B64 + '" alt="Thraksat" style="height:26px;display:block;margin:0 auto 6px">' +
-         '<span>Created by Thraksat</span></div>';
+         '<span>Created by @Thraksat</span></div>';
 }
 function statCard(title, big, note, chart, extra, cls){
   return '<div class="statcard' + (cls ? ' ' + cls : '') + '">' +
@@ -4194,7 +4202,7 @@ function splashShow(msg){
         '<div class="splashMsg" id="bootMsg"></div>' +
         '<span class="spin"></span>' +
       '</div>' +
-      '<div class="splashFoot"><img src="' + LOGO_B64 + '" alt="Thraksat"><span>Created by Thraksat</span></div>' +
+      '<div class="splashFoot"><img src="' + LOGO_B64 + '" alt="Thraksat"><span>Created by @Thraksat</span></div>' +
     '</div>');
     document.body.appendChild(s);
     SPLASH_AT = Date.now();
