@@ -242,7 +242,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.15 - إزالة معدل التردد (ملف الجدد بلا زيارات) - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.16 - حارس المرفقات، الخروج، جداول التقاطع، حذف المجموعة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -1784,11 +1784,6 @@ function pairs(m, limit){
     .sort(function(a, b){ return b[1] - a[1] || String(a[0]).localeCompare(String(b[0])); });
   return limit ? out.slice(0, limit) : out;
 }
-function recsPerPatient(){
-  var m = {};
-  STATS.records.forEach(function(r){ if (r.patient_id) m[r.patient_id] = (m[r.patient_id] || 0) + 1; });
-  return m;
-}
 function statsData(){
   var P = STATS.patients, R = STATS.records;
   var d = {};
@@ -1805,30 +1800,26 @@ function statsData(){
   d.status = tally(P, function(p){ return p.status_id; });
   d.recsByKind = tally(R, function(r){ return r.kind || 'غير معروف'; });
   d.recsByMonth = tally(R, function(r){ var s = String(r.date || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(s) ? s : 'بلا تاريخ'; });
-  var per = recsPerPatient();
   // cross tables
   var topTumors = pairs(d.tumor, 6).map(function(x){ return x[0]; });
+  // the tally keys are LABELS (statsCodeLabel), so the row filter has to compare
+  // the label too: comparing p.tumor (a code) against a label matched nothing
   d.crossTumorAge = topTumors.map(function(t){
     var row = { label: t, cells: {} };
-    P.forEach(function(p){ if (p.tumor === t) { var b = ageBand(p.age); row.cells[b] = (row.cells[b] || 0) + 1; } });
+    P.forEach(function(p){ if (statsCodeLabel(p.tumor) === t) { var b = ageBand(p.age); row.cells[b] = (row.cells[b] || 0) + 1; } });
     return row;
   });
   var years = Object.keys(d.byYear).filter(function(y){ return /^\d{4}$/.test(y); }).sort().slice(-6);
   d.crossTumorYear = topTumors.map(function(t){
     var row = { label: t, cells: {} };
-    P.forEach(function(p){ var m = pMonth(p); if (p.tumor === t && m) { var y = String(m.y); row.cells[y] = (row.cells[y] || 0) + 1; } });
+    P.forEach(function(p){ var m = pMonth(p); if (statsCodeLabel(p.tumor) === t && m) { var y = String(m.y); row.cells[y] = (row.cells[y] || 0) + 1; } });
     return row;
   });
   d.years = years;
   var topNat = pairs(d.nat, 6).map(function(x){ return x[0]; });
   d.crossNatTumor = topNat.map(function(n){
     var row = { label: n, cells: {} };
-    P.forEach(function(p){ if (natName(p.nationality_id) === n) { var t = p.tumor || 'غير مسجل'; row.cells[t] = (row.cells[t] || 0) + 1; } });
-    return row;
-  });
-  d.crossFreqTumor = topTumors.map(function(t){
-    var row = { label: t, cells: {} };
-    P.forEach(function(p){ if (p.tumor === t) { var n = per[p.patient_id] || 0; var b = n === 0 ? 'بدون سجلات' : n === 1 ? 'سجل واحد' : n === 2 ? 'سجلان' : '٣ سجلات أو أكثر'; row.cells[b] = (row.cells[b] || 0) + 1; } });
+    P.forEach(function(p){ if (natName(p.nationality_id) === n) { var t = statsCodeLabel(p.tumor) || 'غير مسجل'; row.cells[t] = (row.cells[t] || 0) + 1; } });
     return row;
   });
   return d;
@@ -2010,8 +2001,6 @@ function renderStats(){
       '', svgTable(d.crossTumorYear.map(function(r){ return { label: r.label, values: d.years.map(function(y){ return r.cells[y] || 0; }) }; }), ['الورم'].concat(d.years)));
     body += statCard('الجنسية × نوع الورم', null, 'أعلى ٦ جنسيات',
       '', svgTable(d.crossNatTumor.map(function(r){ return { label: r.label, values: pairs(d.tumor, 6).map(function(t){ return r.cells[t[0]] || 0; }) }; }), ['الجنسية'].concat(pairs(d.tumor, 6).map(function(t){ return t[0]; }))));
-    body += statCard('عدد السجلات × نوع الورم', null, 'هل المرضى المتكررون لهم نوع معين؟',
-      '', svgTable(d.crossFreqTumor.map(function(r){ return { label: r.label, values: ['بدون سجلات','سجل واحد','سجلان','٣ سجلات أو أكثر'].map(function(c){ return r.cells[c] || 0; }) }; }), ['الورم','بدون','١','٢','٣+']));
     body += '<p class="muted center" style="font-size:12px">الإحصائيات محسوبة من النسخة المحفوظة على الجهاز. حدّثها من زر «تحديث» في الشاشة الرئيسية.</p>';
     $('statsbody').innerHTML = body;
   }).catch(function(e){ $('statsbody').innerHTML = '<div class="card center muted">مشكلة في قراءة البيانات</div>'; });
@@ -2553,10 +2542,13 @@ function renderSettings(){
     if (failed.length && !confirm('فيه ' + failed.length + ' سجل مرفوض لن يُرفع، وسيُمسح من هذا الجهاز عند الخروج. متابعة؟')) return;
     if (!confirm('الخروج يمسح نسخة البيانات الموجودة على هذا الجهاز. متابعة؟')) return;
     call('logout', {}).catch(function(){});
+    // who is leaving, captured BEFORE the session is cleared: filtering the queue
+    // against an already-empty STATE.user kept this user's records on the device
+    var me = STATE.user;
     STATE.token = ''; STATE.user = ''; STATE.role = '';
     localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
     // entries made by someone else on this device survive this user's sign-out
-    var keep = readQueue().filter(function(it){ return it.by && it.by !== STATE.user; });
+    var keep = readQueue().filter(function(it){ return it.by && it.by !== me; });
     if (keep.length) writeQueue(keep); else localStorage.removeItem('pr_queue');
     localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
     localStorage.removeItem('pr_db_at');
