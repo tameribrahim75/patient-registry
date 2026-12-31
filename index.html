@@ -15,9 +15,9 @@
 <meta name="apple-mobile-web-app-title" content="سجل المرضى">
 <style>
   :root{
-    --bg:#f4f6f9; --card:#fff; --ink:#12203a; --muted:#6b7a90; --line:#dde3ec;
-    --brand:#0f5c8c; --brand-dark:#0a4468; --ok:#12805c; --warn:#b4451f; --chip:#eef3f9;
-    --muted-strong:#4b5b70;
+    --bg:#f4f6f9; --card:#fff; --ink:#12203a; --muted:#55657a; --line:#d6dee9;
+    --brand:#0f5c8c; --brand-dark:#0a4468; --ok:#12805c; --warn:#a83c15; --chip:#eef3f9;
+    --muted-strong:#41505f;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
@@ -37,7 +37,7 @@
   input[readonly]{background:#f1f4f8;color:var(--muted)}
   select{direction:ltr;text-align:right}
   .field{margin-bottom:14px}
-  .err{color:var(--warn);font-size:13px;margin-top:4px;min-height:0}
+  .err{color:var(--warn);font-size:14px;margin-top:4px;min-height:0}
   button{font-family:inherit;font-size:17px;border:0;border-radius:14px;padding:15px 16px;
     background:var(--brand);color:#fff;font-weight:600;width:100%;cursor:pointer}
   button:active{background:var(--brand-dark)}
@@ -90,7 +90,7 @@
   .toast.bad{background:#7c2d12}
   .hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
   .hdr .ttl{font-size:19px;font-weight:700}
-  .muted{color:var(--muted-strong);font-size:13px}
+  .muted{color:var(--muted-strong);font-size:14px}
   .center{text-align:center}
   .pad{padding:8px 0}
   .hidden{display:none!important}
@@ -120,12 +120,14 @@
   .statcard{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;min-width:0;overflow:hidden}
   .stattitle{font-weight:700;font-size:15px;color:#111827;margin-bottom:6px}
   .statbig{font-size:26px;font-weight:800;color:#0f172a;margin-bottom:4px}
-  .statnote{font-size:12px;color:#6b7280;margin-bottom:8px}
+  .statnote{font-size:13px;color:#5b6472;margin-bottom:8px}
   .stattable{overflow-x:auto;max-width:100%;margin-top:6px;-webkit-overflow-scrolling:touch}
-  .stattable table{border-collapse:collapse;width:100%;min-width:max-content;font-size:12px}
+  .stattable table{border-collapse:collapse;width:100%;min-width:max-content;font-size:14px}
   .stattable th,.stattable td{border-bottom:1px solid #eef2f7;padding:6px 8px;text-align:right;white-space:nowrap}
   .stattable th{background:#f8fafc;font-weight:600;color:#374151}
   .brandfooter{text-align:center;font-size:12px;color:#9ca3af;padding:16px 0 4px}
+  /* the export is a secondary action: quieter than print and the research export */
+  .link.quiet{color:var(--muted);font-weight:500}
   .warnbox{background:#fff5ee;border:1px solid #f3c9b4;color:#8a3a12;border-radius:12px;padding:12px;font-size:14px}
 /* طباعة الشاشة الحالية أو حفظها PDF: من غير الهيدر والأزرار، وبكروت ما تتقسمش على صفحتين */
 @media print{
@@ -136,7 +138,8 @@
   .printhead h2{margin:0;font-size:16px;color:#12203a}
   .printhead p{margin:2px 0 0;font-size:11px;color:#4b5b70}
   body{background:#fff !important}
-  .hdr,.bar,.tabs,.toast,.warnbox,.spin{display:none !important}
+  .hdr,.bar,.tabs,.toast,.warnbox,.spin,.attachcard,.attachup,#pattach,.delrec,.link.quiet{display:none !important}
+  .muted,.err{color:#3b4756 !important}
   #app{padding:0 !important;max-width:none !important}
   .card,.statcard{box-shadow:none !important;border:1px solid #d1d5db !important;break-inside:avoid;page-break-inside:avoid}
   #statsbody{display:block !important}
@@ -215,7 +218,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.7 - إصلاحات المراجعة الخامسة: الطابور والحفظ مرة واحدة - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.8 - وضوح أعلى، وتصدير بحثي بفئات عمرية وسنوات فقط - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -2437,7 +2440,7 @@ function renderQuery(){
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">استعلام حر</div>' +
     '<button class="link" id="qprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
     (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="تصدير منزوع الهوية">' + ico('lock') + '</button>' : '') +
-    '<button class="link" id="qx" title="تصدير النتيجة">' + ico('download') + '</button></div>' +
+    '<button class="link quiet" id="qx" title="تصدير النتيجة إلى إكسل">' + ico('download') + 'إكسل</button></div>' +
     '<div class="card">' +
       field('q_base', 'البيانات', '<select id="q_base">' +
         '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +
@@ -2734,9 +2737,23 @@ function deidFilterText(){
 }
 
 function writeDeid(r, rows, codes){
-  var cols = ['كود البحث', 'السن', 'الجنس', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة',
-              'تاريخ التشخيص', 'T', 'N', 'M', 'Stage', 'Grade', 'السجل', 'التاريخ'];
+  var cols = ['كود البحث', 'الفئة العمرية', 'الجنس', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة',
+              'سنة التشخيص', 'T', 'N', 'M', 'Stage', 'Grade', 'السجل', 'السنة'];
   var out = [], noCode = 0, ambiguous = 0;
+  // an exact age plus a full date is often enough to identify one person in a small
+  // registry, so the research file carries an age band and a year only
+  var ageBand = function (a) {
+    var n = parseInt(String(a === null || a === undefined ? '' : a).replace(/[^0-9]/g, ''), 10);
+    if (isNaN(n)) return '';
+    if (n < 18) return 'أقل من 18';
+    if (n < 30) return '18-29';
+    if (n < 40) return '30-39';
+    if (n < 50) return '40-49';
+    if (n < 60) return '50-59';
+    if (n < 70) return '60-69';
+    return '70 أو أكثر';
+  };
+  var yearOf = function (v) { var m = String(v === null || v === undefined ? '' : v).match(/^\s*(\d{4})/); return m ? m[1] : ''; };
   rows.forEach(function(row){
     var isPat = r.base === 'patient';
     var pid = isPat ? row.patient_id : (row.p_id || '');
@@ -2746,7 +2763,7 @@ function writeDeid(r, rows, codes){
     var sex = isPat ? (row.gender === 'female' ? 'أنثى' : (row.gender === 'male' ? 'ذكر' : '')) : (row.p_gender || '');
     out.push([
       code,
-      isPat ? row.age : (row.p_ageBand || ''),
+      isPat ? ageBand(row.age) : (row.p_ageBand || ''),
       sex,
       isPat ? natName(row.nationality_id) : (row.p_nat || ''),
       isPat ? (row.governorate || '') : (row.p_gov || ''),
@@ -2754,14 +2771,14 @@ function writeDeid(r, rows, codes){
       isPat ? (row.type || '') : (row.p_type || ''),
       isPat ? (row.disease_id || '') : (row.p_disease || ''),
       isPat ? (row.status_id || '') : (row.p_status || ''),
-      isPat ? (row.diagnosis_date || '') : '',
+      isPat ? yearOf(row.diagnosis_date) : '',
       isPat ? (row.tnm_t || '') : '',
       isPat ? (row.tnm_n || '') : '',
       isPat ? (row.tnm_m || '') : '',
       isPat ? (row.stage || '') : '',
       isPat ? (row.grade || '') : '',
       isPat ? '' : (row.kindLabel || row.kind || ''),
-      isPat ? (row.registered_on || '') : (row.date || '')
+      isPat ? yearOf(row.registered_on) : yearOf(row.date)
     ]);
   });
   // the rows are put in code order: written in the same order as the normal export,
