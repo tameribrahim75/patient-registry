@@ -465,7 +465,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.16.5';
+var VERSION = '1.17.0';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -2851,8 +2851,10 @@ function renderSettings(){
       '<p class="muted" id="dbinfo">Loading…</p>' +
       '<button class="ghost" id="dbsync">Refresh the database</button>' +
       (roleAtLeast('author') ? '<button class="ghost" id="xl2" style="margin-top:10px">Export Excel (.xlsx)</button>' : '') +
-      (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">Import Excel (.xlsx)</button>' : '') +
+      (roleAtLeast('editor') ? '<button class="ghost" id="xlin" style="margin-top:10px">Append to the current data (Excel import)</button>' : '') +
+      (roleAtLeast('administrator') ? '<button class="ghost" id="xlrep" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">Replace the database with an Excel file</button>' : '') +
       '<input type="file" id="xlfile" accept=".xlsx" style="display:none">' +
+      '<div id="xlundo"></div>' +
       '<p class="muted" id="xlstatus" style="margin:10px 0 0"></p>' +
       '<div id="xlpreview"></div>' +
     '</div>' +
@@ -3008,17 +3010,74 @@ function renderSettings(){
   if ($('trash')) $('trash').onclick = renderDeleted;
   dbInfo();
   if ($('xl2')) $('xl2').onclick = function(){ exportExcel($('xl2')); };
-  if ($('xlin')) $('xlin').onclick = function(){ $('xlfile').click(); };
+  var XL_MODE = 'merge';                       // what the picked file is for
+  if ($('xlin')) $('xlin').onclick = function(){ XL_MODE = 'merge'; $('xlfile').click(); };
+  if ($('xlrep')) $('xlrep').onclick = function(){ XL_MODE = 'replace'; $('xlfile').click(); };
   $('xlfile').onchange = function(){
     var f = this.files && this.files[0];
     if (!f) return;
-    runExcelImport(f, $('xlstatus'));
+    runExcelImport(f, $('xlstatus'), XL_MODE);
     this.value = '';
   };
-  function runExcelImport(f, st){
+  /* the admin's replace: the file's patients take the place of the current list.
+     A full copy of the spreadsheet is taken first, and the same screen offers the
+     one-tap way back, so a wrong file never means a lost registry. */
+  function replaceFlow(r, st){
+    var before = (STATE.counts && STATE.counts['new code']) || 0;
+    var n = r.fresh.length + r.updates.length;
+    var msg = 'The sheet «' + r.sheet + '»: ' + r.total + ' rows · valid ' + n + ' patients\\n' +
+              'Patients now: ' + before + ' · after the replace: ' + n;
+    st.textContent = msg;
+    if (!n) { toast('The file holds no valid patients — nothing was replaced', true); return Promise.resolve(); }
+    var word = prompt(msg + '\\n\\nEvery current patient will be replaced by the file, and a full backup is taken first.\\nType «replace» to go ahead.');
+    if (word !== 'replace') { st.textContent = msg + ' (cancelled)'; return Promise.resolve(); }
+    var box = $('xlundo');
+    if (box) box.innerHTML = '';
+    st.textContent = 'Taking a full backup…';
+    return call('replacePatients', { phase: 'begin', by_user: STATE.user || '' }).then(function(d){
+      if (d && d.error) throw new Error(d.error);
+      var backup = (d && d.backup) || {};
+      st.textContent = 'Backup: ' + (backup.name || '—') + ' · يكتب ' + n + ' مريض…';
+      var rows = r.fresh.concat(r.updates.map(function(u){
+        var row = { patient_id: u.patient_id, name: u.name };
+        Object.keys(u.changes || {}).forEach(function(k){ row[k] = u.changes[k].to; });
+        return row;
+      }));
+      var i = 0, written = 0;
+      function step(){
+        if (i >= rows.length) return Promise.resolve({ written: written });
+        var chunk = rows.slice(i, i + 400); i += chunk.length;
+        return call('replacePatients', { phase: 'rows', rows: chunk, by_user: STATE.user || '' }).then(function(o){
+          written += (o && o.written) || 0;
+          st.textContent = 'Replacing: ' + written + ' of ' + rows.length + ' · backup: ' + (backup.name || '—');
+          return step();
+        });
+      }
+      return step().then(function(){ return call('replacePatients', { phase: 'finish', by_user: STATE.user || '' }); })
+        .then(function(done){
+          st.textContent = 'Replaced: ' + done.replaced + ' patients (was ' + done.before + ') · backup: ' + (done.backup && done.backup.name);
+          toast('Replaced · ' + done.replaced + ' patients');
+          if (box) box.innerHTML = '<button class="ghost" id="xlundo1" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">Undo the replace — bring the old data back</button>';
+          if ($('xlundo1')) $('xlundo1').onclick = function(){
+            if (!confirm('The patients will be restored from the backup as they were before the replace.\\nGo ahead?')) return;
+            st.textContent = 'Bringing the old data back…';
+            call('undoReplace', { backup_id: done.backup && done.backup.fileId, by_user: STATE.user || '' }).then(function(u){
+              if (u && u.error) throw new Error(u.error);
+              st.textContent = 'Undone: restored ' + u.restored + ' patients';
+              toast('Undone');
+              syncAll(function(){ }).then(dbInfo).catch(function(){});
+            }).catch(function(e){ st.textContent = 'The undo stopped: ' + ((e && e.message) || 'Error'); });
+          };
+          return syncAll(function(i, n2, tab){ st.textContent = 'updating the device copy: ' + tab; }).then(dbInfo).catch(function(){});
+        });
+    }).catch(function(e){ st.textContent = 'The replace stopped: ' + ((e && e.message) || 'Error'); });
+  }
+
+  function runExcelImport(f, st, mode){
     st = st || $('xlstatus');
     st.textContent = 'Reading the file…';
     importExcel(f, st).then(function(r){
+      if (mode === 'replace') return replaceFlow(r, st);
       var LBL = { name: 'Name', age: 'Age', nationality_id: 'Nationality', governorate: 'Governorate', tumor: 'Tumor', type: 'Type', disease_id: 'Disease', status_id: 'Status' };
       var msg = 'The sheet «' + r.sheet + '»: ' + r.total + ' row · new ' + r.fresh.length +
                 ' · edited ' + r.updates.length + ' · duplicate ' + r.dup + (r.bad ? ' · incomplete ' + r.bad : '') +
