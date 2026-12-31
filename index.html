@@ -216,7 +216,7 @@ function call(action, payload){
   return fetch(APP_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: action, payload: payload || {}, token: STATE.token })
+    body: JSON.stringify({ action: action, payload: payload || {}, token: STATE.token, device: deviceId() })
   })
   .then(function(r){ return r.json(); })
   .then(function(res){
@@ -225,7 +225,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.8.0 - حماية الطابور، ومسح النسخة عند إيقاف الحساب - 31 ديسمبر 2026';
+var BUILD = 'الإصدار 1.8.1 - مسح النسخة عند أي انتهاء جلسة، والطابور يبقى - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -233,6 +233,18 @@ function normAr(s){
     .replace(/\s+/g, ' ').trim().toLowerCase();
 }
 function online(){ return navigator.onLine !== false; }
+/* Apps Script cannot see the caller's address, so the app sends a stable device id
+   and the server counts failed sign-ins per device as well as per code. */
+function deviceId(){
+  try {
+    var d = localStorage.getItem('pr_device');
+    if (!d) {
+      d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('pr_device', d);
+    }
+    return d;
+  } catch (e) { return 'anon'; }
+}
 
 /* ---- offline queue ---- */
 function readQueue(){
@@ -467,22 +479,26 @@ function recoverUnsaved(){
 /* A suspended account must not leave patient data readable on the device: the
    local copy is wiped as soon as the server says the account was stopped. */
 function wipeLocalCopy(){
+  // the index and the local database go; the queue stays, so work that was never
+  // uploaded is not lost by an expiry
   try {
     localStorage.removeItem('pr_index'); localStorage.removeItem('pr_index_at');
-    localStorage.removeItem('pr_db_at'); localStorage.removeItem('pr_queue');
-    localStorage.removeItem('pr_draft_patient'); localStorage.removeItem('pr_unsaved');
+    localStorage.removeItem('pr_db_at');
   } catch (e) {}
   try { if (window.LDB && LDB.clearAll) LDB.clearAll().catch(function(){}); } catch (e) {}
 }
+/* A suspension and an ordinary expiry look the same to a device whose session has
+   already dropped out of the server cache, so the copy of the registry is wiped on
+   BOTH: patient data must not stay readable on a device whose owner was stopped.
+   The unsent queue is kept — that work belongs to the user, not the account — and
+   the copy comes back from the server on the next sign-in. */
 function sessionExpired(suspended){
   STATE.token = ''; STATE.user = ''; STATE.role = '';
   localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
-  if (suspended) {
-    wipeLocalCopy();
-    renderGate('تم إيقاف هذا الحساب. مسحت نسخة البيانات من هذا الجهاز. راجع المدير.');
-    return;
-  }
-  renderGate('انتهت الجلسة. ادخل من جديد وكل ما سجلته سيرفع تلقائيًا.');
+  wipeLocalCopy();
+  renderGate(suspended
+    ? 'تم إيقاف هذا الحساب. مسحت نسخة البيانات من هذا الجهاز. راجع المدير.'
+    : 'انتهت الجلسة ومسحت نسخة البيانات من هذا الجهاز. ادخل من جديد لتعود، وكل ما لم يُرفع محفوظ.');
 }
 
 /* ---- offline patient index ---- */
