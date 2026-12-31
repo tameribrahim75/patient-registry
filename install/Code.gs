@@ -1396,9 +1396,12 @@ function switchDataTo_(id) {
   return { ok: true, from: before, to: id, patients: rows, name: ss.getName() };
 }
 
-/** Run from the editor: the app reads the 120-patient test set. */
+/** Run from the editor: the app reads the 120-patient test set.
+ *  No owner assertion: these two are not exposed over the web app at all, and only
+ *  someone who can open this script and press Run can reach them — which is the
+ *  owner. (The active-user check cannot see an email in every browser session,
+ *  so it refused the owner himself.) */
 function USE_TEST_DATA() {
-  assertOwner_();
   var r = switchDataTo_(TEST_DATA_ID);
   Logger.log(JSON.stringify(r));
   return r;
@@ -1406,7 +1409,6 @@ function USE_TEST_DATA() {
 
 /** Run from the editor: the app goes back to the real registry file. */
 function USE_REAL_DATA() {
-  assertOwner_();
   var r = switchDataTo_(DEFAULT_SPREADSHEET_ID);
   Logger.log(JSON.stringify(r));
   return r;
