@@ -177,7 +177,7 @@
   .swatches label{font-size:12.5px;margin:0 0 4px}
   .swatches input[type=color]{width:100%;height:44px;padding:2px;border-radius:10px;border:1px solid var(--line);background:#fff}
   .swatchCol{flex:1}
-  .printhead .printlogo{height:38px;max-width:130px;object-fit:contain;display:block;margin:0 4mm 4px 0}
+  .printlogo{height:38px;max-width:130px;object-fit:contain;display:block;margin:0 4mm 4px 0}
   .printbrand{display:none}
   /* the printer asks first: theme colours on paper, or plain black on white */
   .printpick{position:fixed;inset:0;background:rgba(12,20,33,.45);display:flex;align-items:flex-end;
@@ -202,7 +202,7 @@
   /* plain by default: ink is the user's money. Chosen at print time, not guessed. */
   body:not(.pcolor) .printhead h2{color:#12203a !important}
   /* plain paper means the logo goes grey too, not a colour block on a black sheet */
-  body:not(.pcolor) .printhead .printlogo{filter:grayscale(1) contrast(1.08)}
+  body:not(.pcolor) .printlogo{filter:grayscale(1) contrast(1.08)}
   body.pcolor{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.pcolor .printhead{border-bottom-color:var(--brand) !important}
   body.pcolor .printhead h2{color:var(--brand) !important}
@@ -214,7 +214,8 @@
     padding-top:8px;border-top:1px solid #9aa7b8;font-size:11px;color:#4b5b70 !important}
   .printbrand img{height:18px;display:block}
   body.pcolor .printbrand{border-top-color:var(--brand) !important}
-  body{background:#fff !important}
+  html,body{background:#fff !important}
+  body{padding-bottom:0 !important}
   .hdr,.bar,.tabs,.toast,.warnbox,.spin,.attachcard,.attachup,#pattach,.delrec,.link.quiet{display:none !important}
   /* buttons, fields and the queue badge are screen furniture: never on paper */
   button,.btn,input,select,textarea,#qbadge,.qrow,.qx{display:none !important}
@@ -232,6 +233,10 @@
   .stattable table{min-width:0 !important}
   .brandfooter{padding-top:10px !important}
   .noprints{display:none !important}      /* a table of patient names never goes on paper */
+  .noprint{display:none !important}       /* forms and search boxes stay off the paper */
+  /* the paper carries the identity once, in the letterhead, and Thraksat once, at its foot */
+  .orgchip,.orghome,#brandfoot{display:none !important}
+  #app{padding-bottom:0 !important}
   .printonly{display:block !important}
 }
 .printonly{display:none}
@@ -438,7 +443,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.13.2';
+var VERSION = '1.14.0';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -603,7 +608,8 @@ function renderQueue(){
   STATE.queueEditId = null;
   var q = readQueue();
   var h = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Not uploaded yet</div>' +
-    '<button class="link" id="qexport">' + ico('download') + 'Export</button></div>';
+    '<button class="link" id="qexport">' + ico('download') + 'تصدير</button>' +
+    '<button class="link" id="qprint2" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>';
   if (!q.length) {
     h += '<div class="card center muted">Nothing is pending: everything recorded has reached the registry.</div>';
   } else {
@@ -629,6 +635,7 @@ function renderQueue(){
   $('app').innerHTML = h;
   $('back').onclick = renderHome;
   if ($('qretry')) $('qretry').onclick = function(){ retryQueue(); renderQueue(); };
+  if ($('qprint2')) $('qprint2').onclick = printScreen;
   $('qexport').onclick = function(){
     var rows = [['Type', 'Status', 'Reason', 'Attempts', 'Time', 'Data']];
     readQueue().forEach(function(it){
@@ -1124,16 +1131,17 @@ function printColourChoice(done){
   $('ppCancel').onclick = function(){ box.remove(); };
 }
 
-function printScreen(){
+function printScreen(ownHead){
   try {
-    var head = document.querySelector('.printhead');
+    // bound straight to a click, this receives the event: only a real true means "no second head"
+    var head = (ownHead === true) ? true : document.querySelector('.printhead');
     if (!head) {
       head = document.createElement('div');
       head.className = 'printhead';
       var t = (document.querySelector('.ttl') || {}).textContent || 'Patient Registry';
       head.innerHTML = printOrgHead() +
         '<h2>' + esc(t) + '</h2>' +
-        '<p>' + esc(new Date().toLocaleString('en-GB')) + ' · ' + esc(BUILD) + '</p>';
+        '<p>' + esc(BUILD) + '</p>';
       var app = $('app');
       if (app) app.insertBefore(head, app.firstChild);
     }
@@ -1865,10 +1873,12 @@ function renderRecordForm(kind, editing){
    the name that was already typed. */
 function renderSumList(){
   $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Cases with no file number</div>' +
+    '<button class="link" id="sprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button>' +
     '<button class="link" id="snew">+ New</button></div>' +
-    '<div class="card"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="Search by name" autocomplete="off"></div></div>' +
+    '<div class="card noprint"><div class="field" style="margin:0"><input id="sq" type="search" placeholder="ابحث بالاسم" autocomplete="off"></div></div>' +
     '<div id="slist"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
+  if ($('sprint')) $('sprint').onclick = printScreen;
   $('snew').onclick = renderSumForm;
   var rows = [];
   function draw(){
@@ -2245,10 +2255,7 @@ function renderStats(){
     '<div id="statsbody"><div class="center pad"><span class="spin"></span></div></div>';
   $('back').onclick = renderHome;
   $('sx').onclick = function(){ exportStats(); };
-  $('sp').onclick = function(){
-    // the print dialog has a "save as PDF" option on both Windows and macOS
-    setTimeout(function(){ window.print(); }, 60);
-  };
+  $('sp').onclick = printScreen;   // colours, letterhead, brand, then the print dialog
   statsLoad().then(function(){
     var d = statsData();
     var natCovered = STATS.patients.filter(function(p){ return p.nationality_id; }).length;
@@ -3247,7 +3254,7 @@ function renderQuery(){
     '<button class="link" id="qprint" title="Print or save PDF">' + ico('print') + '</button>' +
     (roleAtLeast('editor') ? '<button class="link" id="qdeid" title="De-identified export">' + ico('lock') + 'Without names</button>' : '') +
     '<button class="link quiet" id="qx" title="Export the result to Excel">' + ico('download') + 'Excel</button></div>' +
-    '<div class="card">' +
+    '<div class="card noprint">' +
       field('q_base', 'Data', '<select id="q_base">' +
         '<option value="patient"' + (QSTATE.base === 'patient' ? ' selected' : '') + '>المرضى</option>' +
         '<option value="record"' + (QSTATE.base === 'record' ? ' selected' : '') + '>السجلات (عمليات / باثولوجي / كيماوي / MDT)</option>' +
@@ -3283,7 +3290,7 @@ function renderQuery(){
           (n > shown ? ' (the table on page ' + ((QSTATE.page || 0) + 1) + ' of ' + Math.max(1, Math.ceil(n / QPER)) + ', and the exported file holds every row)' : '') +
           ' · ' + esc(new Date().toLocaleString('en-GB')) + '</p>';
     }
-    printScreen();
+    printScreen(true);   // the statement wrote its own letterhead above
   };
   $('q_base').onchange = function(){
     QSTATE.base = this.value; QSTATE.filters = []; QSTATE.g1 = ''; QSTATE.g2 = '';
@@ -3939,8 +3946,9 @@ function renderMissing(){
 /* ---- users, pending queue, deleted -------------------------------------- */
 
 function renderUsers(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Users</div><span style="width:52px"></span></div>' +
-    '<div class="card"><h2 style="margin-top:0">Add a user</h2>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المستخدمون</div>' +
+    '<button class="link" id="uprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
+    '<div class="card noprint"><h2 style="margin-top:0">إضافة مستخدم</h2>' +
       field('uname', 'Name', '<input id="f_uname" placeholder="e.g. Dr. Sara">') +
       field('urole', 'Role', '<select id="f_urole">' +
         '<option value="editor">Editor — reviews and edits all records and exports de-identified copies</option>' +
@@ -3952,6 +3960,7 @@ function renderUsers(){
       '<div id="ucodebox" class="hidden" style="margin-top:10px"></div></div>' +
     '<div class="card"><h2 style="margin-top:0">List</h2><div id="ulist"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
+  if ($('uprint')) $('uprint').onclick = printScreen;
   $('uadd').onclick = function(){
     var name = ($('f_uname').value || '').trim(), role = $('f_urole').value;
     if (name.length < 2) { toast('Enter the name', true); return; }
@@ -4033,9 +4042,11 @@ function loadUsers(){
 }
 
 function renderPending(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Awaiting review</div><span style="width:52px"></span></div>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">بانتظار المراجعة</div>' +
+    '<button class="link" id="pprintl" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
     '<div class="card"><div id="plist"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
+  if ($('pprintl')) $('pprintl').onclick = printScreen;
   call('pendingList', {}).then(function(d){
     var box = $('plist'); if (!box) return;
     var pending = (d && d.entries) || [];
@@ -4065,9 +4076,11 @@ function renderPending(){
 }
 
 function renderDeleted(){
-  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ Back</button><div class="ttl">Deleted</div><span style="width:52px"></span></div>' +
+  $('app').innerHTML = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">المحذوفون</div>' +
+    '<button class="link" id="dprint" title="طباعة أو حفظ PDF">' + ico('print') + '</button></div>' +
     '<div class="card"><div id="dlist"><span class="spin"></span></div></div>';
   $('back').onclick = backToSettings;
+  if ($('dprint')) $('dprint').onclick = printScreen;
   call('deletedList', {}).then(function(d){
     var box = $('dlist'); if (!box) return;
     var all = ((d && d.entries) || []).filter(function(e){ return !e.restored_at; });
