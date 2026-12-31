@@ -148,7 +148,9 @@
   .splashName{font-size:18px;font-weight:600;color:var(--muted-strong)}
   /* his steering: the status lines wear the same grey as the rest of the app's text,
      the tone every other status line («جارِ التحميل…») and the .muted text use */
-  .splashMsg{font-size:14px;color:var(--muted-strong);line-height:1.8;max-width:340px}
+  /* his steering: the running lines stay small and quiet — the faint grey the
+     credit line wears, not the heavier text grey */
+  .splashMsg{font-size:11.5px;color:var(--muted);line-height:1.7;max-width:320px}
   /* the running lines of the opening screen: one sentence per line, never one long line */
   .splashMsg .splashLine{display:block}
   .splashMsg .splashLine + .splashLine{margin-top:3px}
@@ -163,16 +165,24 @@
   .orgbrand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .orgbrand img{height:56px;max-width:170px;object-fit:contain}
   .orgbrand .orgname{font-size:15px;font-weight:600;color:var(--muted-strong)}
-  .orghome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-    margin:0 0 10px;text-align:center}
-  .orghome img{height:40px;max-width:168px;object-fit:contain}
+  /* his steering: on every page after the opening one the organisation's own mark is
+     the letterhead, so it is set large — clearly bigger than our Thraksat mark at the
+     foot — with room to breathe around it */
+  .orghome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    margin:0 0 12px;padding:20px 16px 18px;text-align:center}
+  .orghome img{height:84px;max-width:280px;object-fit:contain}
   .orghome span{font-size:13.5px;color:var(--muted)}
   /* the organisation's mark at the top of every screen: tapping it goes home */
-  .orgchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-    cursor:pointer;padding:4px 0 12px;user-select:none;text-align:center}
-  .orgchip img{height:40px;max-width:168px;object-fit:contain}
+  .orgchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    cursor:pointer;padding:20px 16px 18px;user-select:none;text-align:center}
+  .orgchip img{height:84px;max-width:280px;object-fit:contain}
   .orgchip span{font-size:13.5px;color:var(--muted)}
   .orgchip:active{opacity:.6}
+  /* a wider screen gives the letterhead the room it deserves */
+  @media(min-width:780px){
+    .orghome img,.orgchip img{height:104px;max-width:340px}
+    .orghome,.orgchip{padding:24px 20px 20px}
+  }
   /* on the query screen the mark sits in the middle of the page, like a letterhead */
 
   .badge{display:inline-block;align-self:center;flex:0 0 auto;font-size:11.5px;padding:1px 8px;border-radius:999px;
@@ -455,7 +465,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var VERSION = '1.16.3';
+var VERSION = '1.16.4';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
