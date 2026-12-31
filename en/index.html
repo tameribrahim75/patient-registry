@@ -465,7 +465,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'A connection problem, try again' }); });
 }
-var VERSION = '1.17.0';
+var VERSION = '1.17.1';
 /* the date on the version line is the day the screen was opened, never a build date */
 function buildLine(){
   var d = new Date(), s;
@@ -3022,6 +3022,29 @@ function renderSettings(){
   /* the admin's replace: the file's patients take the place of the current list.
      A full copy of the spreadsheet is taken first, and the same screen offers the
      one-tap way back, so a wrong file never means a lost registry. */
+  /* his addition: keep the admin's own file too, next to the automatic backup */
+  function fileB64(f){
+    return new Promise(function(res, rej){
+      var rd = new FileReader();
+      rd.onload = function(){ var t = String(rd.result || ''); res(t.slice(t.indexOf(',') + 1)); };
+      rd.onerror = function(){ rej(new Error('The file could not be read')); };
+      rd.readAsDataURL(f);
+    });
+  }
+  var LAST_SAVED = '';
+  function offerSaveUpload(f, st, mode){
+    if (!roleAtLeast('administrator')) return Promise.resolve(null);
+    if (!confirm('Save a copy of the Excel file itself into the Drive backup folder?\\n' +
+                 'It is named with the date and time, and sits beside the automatic backups.')) return Promise.resolve(null);
+    st.textContent = 'Saving a copy of the file to Drive…';
+    return fileB64(f).then(function(b64){
+      return call('saveUploadedFile', { name: f.name, mode: mode, data: b64, requestId: uid() });
+    }).then(function(d){
+      if (d && d.saved) { LAST_SAVED = d.name; st.textContent = 'Saved a copy of the file: ' + d.name; return d; }
+      st.textContent = (d && d.error) || 'No copy of the file was saved';
+      return null;
+    }).catch(function(e){ st.textContent = 'No copy of the file was saved: ' + ((e && e.message) || 'Error'); return null; });
+  }
   function replaceFlow(r, st){
     var before = (STATE.counts && STATE.counts['new code']) || 0;
     var n = r.fresh.length + r.updates.length;
@@ -3033,6 +3056,7 @@ function renderSettings(){
     if (word !== 'replace') { st.textContent = msg + ' (cancelled)'; return Promise.resolve(); }
     var box = $('xlundo');
     if (box) box.innerHTML = '';
+    return offerSaveUpload(FILE_BEING_IMPORTED, st, 'replace').then(function(){
     st.textContent = 'Taking a full backup…';
     return call('replacePatients', { phase: 'begin', by_user: STATE.user || '' }).then(function(d){
       if (d && d.error) throw new Error(d.error);
@@ -3055,7 +3079,7 @@ function renderSettings(){
       }
       return step().then(function(){ return call('replacePatients', { phase: 'finish', by_user: STATE.user || '' }); })
         .then(function(done){
-          st.textContent = 'Replaced: ' + done.replaced + ' patients (was ' + done.before + ') · backup: ' + (done.backup && done.backup.name);
+          st.textContent = 'Replaced: ' + done.replaced + ' patients (was ' + done.before + ') · backup: ' + (done.backup && done.backup.name) + (LAST_SAVED ? ' · نسخة الملف: ' + LAST_SAVED : '');
           toast('Replaced · ' + done.replaced + ' patients');
           if (box) box.innerHTML = '<button class="ghost" id="xlundo1" style="margin-top:10px;border-color:#e2b4a4;color:#8c2f12">Undo the replace — bring the old data back</button>';
           if ($('xlundo1')) $('xlundo1').onclick = function(){
@@ -3068,16 +3092,26 @@ function renderSettings(){
               syncAll(function(){ }).then(dbInfo).catch(function(){});
             }).catch(function(e){ st.textContent = 'The undo stopped: ' + ((e && e.message) || 'Error'); });
           };
-          return syncAll(function(i, n2, tab){ st.textContent = 'updating the device copy: ' + tab; }).then(dbInfo).catch(function(){});
+          var outcome = st.textContent;      // the result stays on screen; the refresh only adds to it
+          return syncAll(function(i, n2, tab){ st.textContent = outcome + ' · يحدّث النسخة المحلية: ' + tab; })
+            .then(function(){ st.textContent = outcome; return dbInfo(); }).catch(function(){ st.textContent = outcome; });
         });
     }).catch(function(e){ st.textContent = 'The replace stopped: ' + ((e && e.message) || 'Error'); });
+    });
   }
 
+  var FILE_BEING_IMPORTED = null;
   function runExcelImport(f, st, mode){
     st = st || $('xlstatus');
     st.textContent = 'Reading the file…';
+    FILE_BEING_IMPORTED = f;
     importExcel(f, st).then(function(r){
       if (mode === 'replace') return replaceFlow(r, st);
+      return offerSaveUpload(f, st, 'append').then(function(){ return mergeFlow(r, st); });
+    }).catch(function(e){ st.textContent = 'Problem in the file: ' + ((e && e.message) || 'Error'); });
+  }
+  function mergeFlow(r, st){
+    {
       var LBL = { name: 'Name', age: 'Age', nationality_id: 'Nationality', governorate: 'Governorate', tumor: 'Tumor', type: 'Type', disease_id: 'Disease', status_id: 'Status' };
       var msg = 'The sheet «' + r.sheet + '»: ' + r.total + ' row · new ' + r.fresh.length +
                 ' · edited ' + r.updates.length + ' · duplicate ' + r.dup + (r.bad ? ' · incomplete ' + r.bad : '') +
@@ -3096,14 +3130,15 @@ function renderSettings(){
       if (!r.fresh.length && !r.updates.length) { toast('Nothing new and no changes'); return; }
       if (!confirm(msg + (detail ? '\n' + detail : '') + '\n\nهل أنفّذ ذلك في الملف؟')) { st.textContent = msg + ' (أُلغي)'; return; }
       runImport(r.fresh, r.updates, st).then(function(out){
-        st.textContent = 'Done: added ' + out.added + ' · updated ' + out.updated + (out.skipped ? ' · skipped ' + out.skipped : '');
+        st.textContent = 'Done: added ' + out.added + ' · updated ' + out.updated + (out.skipped ? ' · skipped ' + out.skipped : '') + (LAST_SAVED ? ' · نسخة الملف: ' + LAST_SAVED : '');
         toast('Added: +' + out.added + ' new · ' + out.updated + ' edited');
         if (box) box.innerHTML = '';
-        syncAll(function(i, n, tab){ st.textContent = 'updating the device copy: ' + tab; })
-          .then(function(){ dbInfo(); })
+        var outcome = st.textContent;
+        syncAll(function(i, n, tab){ st.textContent = outcome + ' · يحدّث النسخة المحلية: ' + tab; })
+          .then(function(){ st.textContent = outcome; dbInfo(); })
           .catch(function(){ st.textContent = 'Uploaded, but refreshing the device copy stopped — press «Refresh» on the home screen'; });
       }).catch(function(e){ st.textContent = 'Upload stopped: ' + ((e && e.message) || 'Error'); });
-    }).catch(function(e){ st.textContent = 'Problem in the file: ' + ((e && e.message) || 'Error'); });
+    }
   }
   $('dbsync').onclick = function(){
     if (!online()) { toast('Refreshing the database needs internet', true); return; }
