@@ -215,7 +215,7 @@ function call(action, payload){
     return res.data;
   }, function(){ return Promise.reject({ code: 'NET', message: 'مشكلة في الاتصال، حاول مرة أخرى' }); });
 }
-var BUILD = 'الإصدار 1.7.4 - إصلاحات المراجعة الثانية - 30 ديسمبر 2026';
+var BUILD = 'الإصدار 1.7.5 - إصلاحات المراجعتين الثالثة والرابعة - 31 ديسمبر 2026';
 function normAr(s){
   return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -226,16 +226,21 @@ function online(){ return navigator.onLine !== false; }
 
 /* ---- offline queue ---- */
 function readQueue(){ try { return JSON.parse(localStorage.getItem('pr_queue') || '[]'); } catch (e) { return []; } }
-function writeQueue(q){ try { localStorage.setItem('pr_queue', JSON.stringify(q)); } catch (e) {} }
+/* Returns false when the device is out of storage. Swallowing the error made the
+   app say «حُفظ» while nothing was written. */
+function writeQueue(q){ try { localStorage.setItem('pr_queue', JSON.stringify(q)); return true; } catch (e) { return false; } }
+function queueFull(){ toast('مساحة التخزين على الجهاز ممتلئة: لم يُحفظ شيء. فرّغ مساحة ثم أعد المحاولة', true); }
 function enqueue(action, payload){
   var q = readQueue();
   // an entry belongs to the user who made it: another person signing in on this
   // device must never upload it under their own name and role
   q.push({ id: 'q' + Date.now() + Math.random().toString(36).slice(2, 6), ts: new Date().toISOString(),
            action: action, payload: payload, status: 'pending', by: STATE.user || '', tries: 0 });
-  writeQueue(q); updateQueueBadge();
+  // the caller must know: the form stays open instead of pretending it saved
+  if (!writeQueue(q)) { queueFull(); throw { code: 'QUOTA', message: 'مساحة التخزين ممتلئة' }; }
+  updateQueueBadge();
 }
-function dropFromQueue(id){ writeQueue(readQueue().filter(function(it){ return it.id !== id; })); updateQueueBadge(); }
+function dropFromQueue(id){ if (!writeQueue(readQueue().filter(function(it){ return it.id !== id; }))) queueFull(); updateQueueBadge(); }
 function pendingCount(){ return readQueue().length; }
 function failedCount(){ return readQueue().filter(function(it){ return it.status === 'failed'; }).length; }
 function markQueueItem(id, status, message){
@@ -243,16 +248,26 @@ function markQueueItem(id, status, message){
   for (var i = 0; i < q.length; i++) {
     if (q[i].id === id) { q[i].status = status; q[i].tries = (q[i].tries || 0) + 1; if (message) q[i].message = message; }
   }
-  writeQueue(q); updateQueueBadge();
+  if (!writeQueue(q)) queueFull();
+  updateQueueBadge();
 }
+/* the reason a record was refused, from the server's own field errors */
+function errText(errors){
+  if (!errors) return '';
+  var out = [];
+  for (var k in errors) if (Object.prototype.hasOwnProperty.call(errors, k)) out.push(String(errors[k]));
+  return out.join(' · ').slice(0, 300);
+}
+var QACTION = { savePatient: 'مريض جديد', saveRecord: 'سجل جديد', updateRecord: 'تعديل سجل',
+                deletePatient: 'حذف مريض', attachUpload: 'مرفق' };
 function updateQueueBadge(){
   var q = readQueue(), n = q.length, bad = q.filter(function(it){ return it.status === 'failed'; }).length;
   var b = $('qbadge');
   if (!b) return;
   if (!n) { b.textContent = ''; b.className = 'hidden'; return; }
   b.className = 'chip warn';
-  b.innerHTML = (bad ? (bad + ' فشل · ') : '') + n + ' في الانتظار ' + ico('clock') + ' — اضغط لإعادة المحاولة';
-  b.onclick = function(){ retryQueue(); };
+  b.innerHTML = (bad ? (bad + ' فشل · ') : '') + n + ' في الانتظار ' + ico('clock') + ' — اضغط للتفاصيل';
+  b.onclick = renderQueue;
 }
 /* a failed entry stays on the device until the server actually saves it */
 function retryQueue(){
@@ -269,36 +284,104 @@ function syncQueue(){
   var q = readQueue();
   if (!q.length || !online()) { updateQueueBadge(); return Promise.resolve(0); }
   SYNCING = true;
-  var done = 0, stop = false;
+  var done = 0, stop = false, refused = 0;
   return q.reduce(function(p, it){
     return p.then(function(){
       if (stop) return;
-      if (it.by && STATE.user && it.by !== STATE.user) { stop = true; return; }   // someone else's entry
+      // another person's entry is skipped, with a reason on screen: it used to
+      // stop the whole queue for ever and say nothing
+      if (it.by && STATE.user && it.by !== STATE.user) {
+        if (it.status !== 'held') markQueueItem(it.id, 'held', 'سجله «' + it.by + '» — لا يُرفع بحسابك');
+        return;
+      }
       return call(it.action, it.payload).then(function(d){
         // the server answers saved:false for a rejected record; that is not a
         // success and the entry must stay until it really saves
         if (d && d.saved === false) {
-          markQueueItem(it.id, 'failed', 'مرفوض');
+          markQueueItem(it.id, 'failed', errText(d.errors) || 'مرفوض');
           return;
         }
         dropFromQueue(it.id); done++;
       }, function(err){
         var code = (err && err.code) || '';
-        // NET, an expired session or a refused role: keep everything and try later
-        if (code === 'NET' || code === 'AUTH' || code === 'FORBIDDEN' || code === 'LOCKED') {
+        // NET, an expired session or a busy registry: keep everything and try later
+        if (code === 'NET' || code === 'AUTH' || code === 'LOCKED') {
           stop = true;
           markQueueItem(it.id, 'failed', (err && err.message) || '');
           return;
         }
-        markQueueItem(it.id, 'failed', (err && err.message) || 'خطأ');
-        toast('سجل لم يُرفع بعد: ' + ((err && err.message) || 'خطأ'), true);
+        // a refused role is that one entry's problem, not the queue's
+        markQueueItem(it.id, 'failed', code === 'FORBIDDEN'
+          ? 'دورك لا يسمح بهذه العملية — احذفه أو عدّله'
+          : ((err && err.message) || 'خطأ'));
+        refused++;
       });
     });
   }, Promise.resolve()).then(function(){
     SYNCING = false;
     if (done) toast('تم رفع ' + done + ' سجل من الذي سُجّل دون اتصال');
+    if (refused) toast(refused + ' سجل لم يُرفع — افتح «في الانتظار» لمراجعة السبب', true);
+    updateQueueBadge();
     return done;
-  }, function(e){ SYNCING = false; throw e; });
+  }, function(e){ SYNCING = false; updateQueueBadge(); throw e; });
+}
+
+/* «في الانتظار»: what is on the device, why it did not upload, and what to do */
+function renderQueue(){
+  var q = readQueue();
+  var h = '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">لم يُرفع بعد</div>' +
+    '<button class="link" id="qexport">' + ico('download') + 'تصدير</button></div>';
+  if (!q.length) {
+    h += '<div class="card center muted">لا يوجد شيء في الانتظار: كل ما سُجّل وصل للسجل.</div>';
+  } else {
+    h += '<div class="card"><p class="muted" style="margin:0 0 10px">' + q.length +
+      ' عنصر على هذا الجهاز لم يصل للسجل بعد. «أعد المحاولة» يرفعها كلها.</p>' +
+      '<button id="qretry">أعد المحاولة الآن</button></div>';
+    h += q.map(function(it, i){
+      var st = it.status === 'failed' ? 'فشل' : (it.status === 'held' ? 'محجوز لمستخدم آخر' : 'في الانتظار');
+      var nm = (it.payload && it.payload.patient && it.payload.patient.name) ||
+               (it.payload && it.payload.data && it.payload.data.name) || '';
+      var pid = (it.payload && it.payload.patient && it.payload.patient.patient_id) || it.payload.patient_id || '';
+      return '<div class="card"><div><b>' + esc(QACTION[it.action] || it.action) + '</b>' +
+        (nm ? ' · ' + esc(nm) : '') + (pid ? ' · ' + esc(pid) : '') + '</div>' +
+        '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(st) +
+          (it.tries ? ' · محاولات ' + it.tries : '') + ' · ' + esc(String(it.ts || '').slice(0, 16).replace('T', ' ')) + '</div>' +
+        (it.message ? '<div class="err" style="margin-top:6px">' + esc(it.message) + '</div>' : '') +
+        '<div class="row" style="margin-top:8px">' +
+          (it.action === 'savePatient' ? '<button class="link" data-edit="' + i + '">عدّل</button>' : '') +
+          '<button class="link" data-del="' + i + '">احذف من القائمة</button>' +
+        '</div></div>';
+    }).join('');
+  }
+  $('app').innerHTML = h;
+  $('back').onclick = renderHome;
+  if ($('qretry')) $('qretry').onclick = function(){ retryQueue(); renderQueue(); };
+  $('qexport').onclick = function(){
+    var rows = [['النوع', 'الحالة', 'السبب', 'المحاولات', 'الوقت', 'البيانات']];
+    readQueue().forEach(function(it){
+      rows.push([QACTION[it.action] || it.action, it.status || 'pending', it.message || '',
+                 it.tries || 0, String(it.ts || ''), JSON.stringify(it.payload)]);
+    });
+    downloadBlob(buildXlsx([{ name: 'لم يُرفع', rows: rows }]), 'registry-pending-' + today() + '.xlsx');
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-del]'), function(b){
+    b.onclick = function(){
+      var it = readQueue()[Number(b.getAttribute('data-del'))];
+      if (!it) return;
+      if (!confirm('حذف هذا العنصر من قائمة الانتظار؟ لن يصل للسجل.')) return;
+      dropFromQueue(it.id); renderQueue();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-edit]'), function(b){
+    b.onclick = function(){
+      var it = readQueue()[Number(b.getAttribute('data-edit'))];
+      if (!it || !it.payload || !it.payload.patient) return;
+      // the form opens with what was typed; saving drops the queued copy
+      STATE.prefill = it.payload.patient;
+      STATE.queueEditId = it.id;
+      renderPatientForm(null);
+    };
+  });
 }
 /* save that survives a dead connection */
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -310,10 +393,22 @@ function saveOrQueue(action, payload, onOk){
     // the work on the device instead of throwing the form away.
     if (err && (err.code === 'NET' || err.code === 'AUTH')) {
       enqueue(action, payload);
+      if (err.code === 'AUTH') {
+        // the six-hour session expired mid-entry: say so, and open the sign-in
+        toast('انتهت الجلسة — سجّل الدخول من جديد، وكل ما سجلته محفوظ على الجهاز', true);
+        setTimeout(function(){ sessionExpired(); }, 1200);
+      }
       return onOk({ queued: true, reason: err.code });
     }
     throw err;
   });
+}
+
+/* The session ended but the work is on the device: drop the token, keep the queue. */
+function sessionExpired(){
+  STATE.token = ''; STATE.user = ''; STATE.role = '';
+  localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('pr_user'); localStorage.removeItem('pr_role');
+  renderGate('انتهت الجلسة. ادخل من جديد وكل ما سجلته سيرفع تلقائيًا.');
 }
 
 /* ---- offline patient index ---- */
@@ -653,9 +748,9 @@ function renderSetup(){
     '<div class="card">' +
       '<div class="field"><label>كود الدخول</label><input id="c1" type="tel" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:6px"></div>' +
       '<div class="field"><label>تأكيد الكود</label><input id="c2" type="tel" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:6px"></div>' +
-      '<div class="field" id="sSecWrap" style="display:none"><label>رمز الإعداد لمرة واحدة</label>' +
+      '<div class="field" id="sSecWrap"><label>رمز الإعداد لمرة واحدة</label>' +
         '<input id="c3" type="tel" inputmode="numeric" autocomplete="off" dir="ltr">' +
-        '<p class="muted" style="font-size:12px">بعد تصفير الكود، اطلب الرمز من محرر السكربت: شغّل الدالة SHOW_SETUP_SECRET.</p></div>' +
+        '<p class="muted" style="font-size:12px">مطلوب دائمًا: شغّل الدالة SHOW_SETUP_SECRET في محرر السكربت وانسخ الرمز. يُستخدم مرة واحدة فقط.</p></div>' +
       '<div class="err" id="sErr"></div>' +
       '<button id="sgo">حفظ وابدأ</button>' +
     '</div>' +
@@ -811,21 +906,39 @@ function doSearch(v){
 }
 
 /* --------------------------------------------------------------- patient */
-function openPatient(id){
-  // the cached records belong to the patient they were fetched for: after saving
-  // a new patient this used to show the previous patient's records under the new name
-  if (STATE.patient && STATE.patient.patient_id === id && STATE.records && STATE.recordsFor === id) { renderPatient(); return; }
+var OPEN_SEQ = 0;
+function openPatient(id, force){
+  // the cached records belong to the patient they were fetched for. Online they
+  // are never trusted: after saving, the screen used to show the OLD list and the
+  // employee typed the same record again.
+  if (!force && !online() && STATE.patient && STATE.patient.patient_id === id &&
+      STATE.records && STATE.recordsFor === id) { renderPatient(); return; }
   STATE.records = null; STATE.recordsFor = null;
+  var seq = ++OPEN_SEQ;
   $('app').innerHTML = '<div class="center pad"><span class="spin"></span></div>';
   call('patient', { patient_id: id }).then(function(d){
+    if (seq !== OPEN_SEQ) return;                    // a newer openPatient won
     if (!d.patient) { toast('المريض غير موجود', true); renderHome(); return; }
     STATE.patient = d.patient; STATE.records = d.records; STATE.recordsFor = id;
+    STATE.pendingPatient = !!d.pending;
     saveLocalPatient(d);
     renderPatient();
   }).catch(function(e){
+    if (seq !== OPEN_SEQ) return;
     if (e && e.code === 'NET') { openLocal(id); return; }
     handle(e);
   });
+}
+/* open a patient from the device when there is no network */
+function openLocal(id){
+  LDB.get('patients', id).then(function(p){
+    if (!p) { toast('هذا المريض غير محفوظ على الجهاز', true); renderHome(); return; }
+    return localRecordsFor(p).then(function(recs){
+      STATE.patient = p; STATE.records = recs; STATE.recordsFor = id;
+      STATE.pendingPatient = false;
+      renderPatient();
+    });
+  }).catch(function(){ toast('مشكلة في قاعدة البيانات المحلية', true); renderHome(); });
 }
 /* open a patient from the device when there is no network */
 function openLocal(id){
@@ -844,6 +957,7 @@ function renderPatient(){
     '<button class="link" id="pprint" title="طباعة أو حفظ PDF">' + ico('print') + 'طباعة</button>' +
     (roleAtLeast('administrator') ? '<button class="link" id="pdel" title="حذف المريض">' + ico('trash') + '</button>' : '') +
     (roleAtLeast('contributor') ? '<button class="link" id="edit">تعديل</button>' : '') + '</div>' +
+    (STATE.pendingPatient ? '<div class="warnbox" style="margin-bottom:10px">هذا المريض في انتظار اعتماد المحرر — لن يظهر في البحث أو في نسخة الأجهزة قبل الاعتماد.</div>' : '') +
     '<div class="card"><div class="ttl" style="font-size:20px;font-weight:700">' + esc(p.name) + '</div>' +
     '<div class="muted" style="direction:ltr;unicode-bidi:plaintext;text-align:right;margin-bottom:10px">' +
       esc(p.patient_id) + ' · ' + esc(p.short_no) + '</div>' +
@@ -953,6 +1067,10 @@ function renderPatientForm(p){
                  patient_id: '', short_no: '' };
   if (!p && STATE.prefillName) { v = { nationality_id: '', tumor: '', type: '', disease_id: '', status_id: '',
                  patient_id: '', short_no: '', name: STATE.prefillName }; STATE.prefillName = ''; }
+  // editing a queued entry: the form opens with what was typed on the device
+  if (!p && STATE.prefill) { v = STATE.prefill; STATE.prefill = null; }
+  // a file number is only typed by an editor: anyone else gets the server's next one
+  var canNumber = roleAtLeast('editor');
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">' + (isNew ? 'مريض جديد' : 'تعديل بيانات') + '</div><span style="width:52px"></span></div>' +
     '<div class="card formcard">' +
@@ -965,10 +1083,12 @@ function renderPatientForm(p){
       field('disease_id', 'تصنيف المرض (Disease)', '<select id="f_disease_id">' + opts('disease', v.disease_id, '— بدون —') + '</select>') +
       field('status_id', 'الحالة (Status)', '<select id="f_status_id">' + opts('status', v.status_id, '— بدون —') + '</select>') +
       field('patient_id', 'رقم الملف', '<input id="f_patient_id" dir="ltr" value="' + esc(v.patient_id) + '"' +
-        (isNew ? ' placeholder="' + esc(n.patient_id || 'يُولَّد تلقائيًا') + '"' : ' readonly') + '>') +
+        ((isNew && canNumber) ? ' placeholder="' + esc(n.patient_id || 'يُولَّد تلقائيًا') + '"' : ' readonly placeholder="يُولَّد تلقائيًا"') + '>') +
       field('short_no', 'الرقم المختصر', '<input id="f_short_no" dir="ltr" value="' + esc(v.short_no) + '"' +
-        (isNew ? ' placeholder="' + esc(n.short_no || 'يُولَّد تلقائيًا') + '"' : ' readonly') + '>') +
-      '<p class="muted">يُولَّد الرقمان تلقائيًا — وبعد أول حفظ لا يتغيران. إذا كان لديك رقم جاهز فاكتبه قبل أول حفظ.</p>' +
+        ((isNew && canNumber) ? ' placeholder="' + esc(n.short_no || 'يُولَّد تلقائيًا') + '"' : ' readonly placeholder="يُولَّد تلقائيًا"') + '>') +
+      '<p class="muted">' + (canNumber
+        ? 'يُولَّد الرقمان تلقائيًا — وبعد أول حفظ لا يتغيران. إذا كان لديك رقم جاهز فاكتبه قبل أول حفظ.'
+        : 'الرقمان يُولَّدان على السيرفر ولا يُكتبان يدويًا.') + '</p>' +
     '</div>' +
     '<div class="bar"><div class="wrap"><button id="save">حفظ</button></div></div>';
 
@@ -1005,7 +1125,7 @@ function renderPatientForm(p){
     if (!isNew && STATE.patient) payload.original_id = STATE.patient.patient_id;
     saveOrQueue('savePatient', payload, function(d){
       if (d.queued) {
-        toast('لا يوجد إنترنت: سُجّل المريض على الجهاز وسيُرفع تلقائيًا');
+        if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: سُجّل المريض على الجهاز وسيُرفع تلقائيًا');
         renderHome(); return;
       }
       if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
@@ -1014,7 +1134,8 @@ function renderPatientForm(p){
         : ('اتحفظ · ' + ltr(d.patient.patient_id) + ' — في انتظار اعتماد المحرر، ومش هيظهر في البحث قبل كده'));
       STATE.patient = d.patient;
       STATE.records = null; STATE.recordsFor = null;   // always fetch this patient's own records
-      openPatient(d.patient.patient_id);
+      if (STATE.queueEditId) { dropFromQueue(STATE.queueEditId); STATE.queueEditId = null; }
+      openPatient(d.patient.patient_id, true);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
     }
   };
@@ -1083,12 +1204,14 @@ function renderRecordForm(kind, editing){
     var act = editing ? 'updateRecord' : 'saveRecord';
     if (editing) data.id = editing.id;
     saveOrQueue(act, data, function(d){
-      if (d.queued) { toast('لا يوجد إنترنت: حُفظ السجل على الجهاز وسيُرفع تلقائيًا'); renderPatient(); return; }
+      if (d.queued) { if (d.reason !== 'AUTH') toast('لا يوجد إنترنت: حُفظ السجل على الجهاز وسيُرفع تلقائيًا'); renderPatient(); return; }
       if (!d.saved) { $('save').disabled = false; showErrors(d.errors); return; }
       STATE.next = d.next || STATE.next;
       toast('تم الحفظ · ' + ltr(d.id));
+      // the record list on screen is now out of date: fetch it again, always
+      STATE.records = null; STATE.recordsFor = null;
       if (again) { renderRecordForm(kind, null); return; }
-      openPatient(p.patient_id);
+      openPatient(p.patient_id, true);
     }).catch(function(e){ $('save').disabled = false; handle(e); });
   };
 }
@@ -1827,12 +1950,16 @@ function dbInfo(){
 function renderSettings(){
   $('app').innerHTML =
     '<div class="hdr"><button class="link" id="back">‹ رجوع</button><div class="ttl">إعدادات</div><span style="width:52px"></span></div>' +
-    '<div class="card">' +
-      '<h2 style="margin-top:0">تغيير كود الدخول</h2>' +
-      field('old', 'الكود الحالي', '<input id="f_old" type="tel" inputmode="numeric">') +
-      field('new', 'الكود الجديد', '<input id="f_new" type="tel" inputmode="numeric">') +
-      '<button id="chg">تغيير</button>' +
-    '</div>' +
+    (STATE.shared_code === false
+      ? '<div class="card"><h2 style="margin-top:0">كود الدخول المشترك</h2>' +
+        '<p class="muted" style="margin:0">اتقفل نهائيًا بعد إنشاء حساب مدير باسمه. الدخول بقى بأكواد المستخدمين: ' +
+        'الإعدادات ← المستخدمون ← «كود جديد» لأي مستخدم.</p></div>'
+      : '<div class="card">' +
+        '<h2 style="margin-top:0">تغيير كود الدخول</h2>' +
+        field('old', 'الكود الحالي', '<input id="f_old" type="tel" inputmode="numeric">') +
+        field('new', 'الكود الجديد', '<input id="f_new" type="tel" inputmode="numeric">') +
+        '<button id="chg">تغيير</button>' +
+      '</div>') +
     '<div class="card">' +
       '<h2 style="margin-top:0">قاعدة البيانات على الجهاز</h2>' +
       '<p class="muted" id="dbinfo">جارٍ التحميل…</p>' +
@@ -1859,6 +1986,7 @@ function renderSettings(){
       '<button class="ghost" id="homesave">حفظ الرابط</button>' +
       '<button class="ghost" id="hometest" style="margin-top:10px">اختبر الاتصال</button>' +
       '<p class="muted" id="homenote" style="font-size:12px;margin-top:8px"></p>' +
+      '<p id="bknote" class="muted" style="font-size:12px;margin-top:8px"></p>' +
       '</div>' : '') +
     (roleAtLeast('administrator') ? '<div class="card">' +
       '<h2 style="margin-top:0">نقل البيانات إلى حساب الأدمن</h2>' +
@@ -1917,7 +2045,14 @@ function renderSettings(){
         if ($('copynote')) $('copynote').textContent = 'مفتوح في تبويب جديد — انسخ الكل والصقه في المشروع الجديد.';
       });
     };
-    if ($('hometest')) $('hometest').onclick = function(){
+    call('adminHome', {}).then(function(d){
+    var el = $('bknote'); if (!el || !d) return;
+    var when = d.backup_last_at ? ('آخر نسخة احتياطية: ' + d.backup_last_at) : 'لم تُسجَّل نسخة احتياطية بعد';
+    el.innerHTML = d.backup_stale
+      ? '<span style="color:var(--warn)">تنبيه: ' + esc(when) + ' — راجع النسخ الاحتياطي</span>'
+      : esc(when) + (d.backup_error ? ' · آخر خطأ: ' + esc(d.backup_error) : '');
+  }).catch(function(){});
+  if ($('hometest')) $('hometest').onclick = function(){
       var url = ($('f_home').value || '').trim();
       var note = $('homenote');
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) { note.textContent = 'يجب أن يكون الرابط رابط /exec من النشر.'; return; }
@@ -2013,7 +2148,9 @@ function renderSettings(){
         st.textContent = 'تم: أُضيف ' + out.added + ' · عُدّل ' + out.updated + (out.skipped ? ' · تم تجاوزه ' + out.skipped : '');
         toast('تم: +' + out.added + ' جديد · ' + out.updated + ' تعديل');
         if (box) box.innerHTML = '';
-        syncAll(function(i, n, tab){ st.textContent = 'يحدّث النسخة المحلية: ' + tab; }).then(function(){ dbInfo(); });
+        syncAll(function(i, n, tab){ st.textContent = 'يحدّث النسخة المحلية: ' + tab; })
+          .then(function(){ dbInfo(); })
+          .catch(function(){ st.textContent = 'تم الرفع، لكن تحديث النسخة المحلية توقف — اضغط «تحديث» في الشاشة الرئيسية'; });
       }).catch(function(e){ st.textContent = 'الرفع وقف: ' + ((e && e.message) || 'خطأ'); });
     }).catch(function(e){ st.textContent = 'مشكلة في الملف: ' + ((e && e.message) || 'خطأ'); });
     this.value = '';
@@ -2025,7 +2162,7 @@ function renderSettings(){
       .then(function(){ $('dbsync').disabled = false; dbInfo(); toast('تم تحديث قاعدة البيانات'); })
       .catch(function(){ $('dbsync').disabled = false; toast('توقف التحديث', true); });
   };
-  $('chg').onclick = function(){
+  if ($('chg')) $('chg').onclick = function(){
     call('changeCode', { old: $('f_old').value, code: $('f_new').value })
       .then(function(){ toast('تم تغيير الكود'); renderHome(); })
       .catch(function(e){ toast(e.message || 'مشكلة', true); });
@@ -2072,16 +2209,16 @@ var QF_PAT = [
   { k: 'disease_id', l: 'تصنيف المرض', t: 'code' },
   { k: 'status_id', l: 'الحالة', t: 'code' },
   { k: 'regYear', l: 'سنة التسجيل', t: 'text', get: function(p){ var m = pMonth(p); return m ? String(m.y) : ''; } },
-  { k: 'regMonth', l: 'شهر التسجيل', t: 'text', get: function(p){ var m = pMonth(p); return m ? m.key : ''; } },
+  { k: 'regMonth', l: 'شهر التسجيل', t: 'text', dt: 'month', get: function(p){ var m = pMonth(p); return m ? m.key : ''; } },
   { k: 'recCount', l: 'عدد السجلات', t: 'num' }
 ];
 
 var QF_REC = [
   { k: 'kindLabel', l: 'نوع السجل', t: 'text' },
   { k: 'id', l: 'كود السجل', t: 'text' },
-  { k: 'date', l: 'تاريخ السجل', t: 'date' },
+  { k: 'date', l: 'تاريخ السجل', t: 'date', dt: 'day' },
   { k: 'recYear', l: 'سنة السجل', t: 'text' },
-  { k: 'recMonth', l: 'شهر السجل', t: 'text' },
+  { k: 'recMonth', l: 'شهر السجل', t: 'text', dt: 'month' },
   { k: 'tumor', l: 'نوع الورم (باثولوجي)', t: 'code' },
   { k: 'type', l: 'النوع (باثولوجي)', t: 'code' },
   { k: 'lab', l: 'المعمل', t: 'code' },
@@ -2091,6 +2228,7 @@ var QF_REC = [
   { k: 'p_tumor', l: 'ورم المريض', t: 'code' },
   { k: 'p_type', l: 'نوع المريض', t: 'code' },
   { k: 'p_status', l: 'حالة المريض', t: 'code' },
+  { k: 'p_disease', l: 'تصنيف مرض المريض', t: 'code' },
   { k: 'p_year', l: 'سنة تسجيل المريض', t: 'text' },
   { k: 'p_ageBand', l: 'فئة عمر المريض', t: 'text' }
 ];
@@ -2112,8 +2250,25 @@ function qVal(f, row){
 function qLoad(){
   return Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(res){
     var P = res[0] || [], R = res[1] || [];
+    var byId = {}, byShort = {}, dupShort = {};
+    P.forEach(function(p){
+      if (p.patient_id) byId[p.patient_id] = p;
+      if (p.short_no) {
+        if (byShort[p.short_no]) dupShort[p.short_no] = 1;
+        byShort[p.short_no] = p;
+      }
+    });
+    // Resolve every record to its patient FIRST, then count. Chemotherapy and MDT
+    // rows carry the short number, so counting by r.patient_id lost them: the
+    // «عدد السجلات» column was 0 for exactly those two tabs.
+    var resolved = R.map(function(r){
+      var p = r.by_short ? byShort[r.patient_id] : byId[r.patient_id];
+      return { r: r, p: p, ambiguous: !!(r.by_short && dupShort[r.patient_id]) };
+    });
     var counts = {};
-    R.forEach(function(r){ if (r.patient_id) counts[r.patient_id] = (counts[r.patient_id] || 0) + 1; });
+    resolved.forEach(function(x){
+      if (x.p && x.p.patient_id) counts[x.p.patient_id] = (counts[x.p.patient_id] || 0) + 1;
+    });
     if (QSTATE.base === 'patient') {
       return P.map(function(p){
         var o = {};
@@ -2122,22 +2277,21 @@ function qLoad(){
         return o;
       });
     }
-    var byId = {}, byShort = {};
-    P.forEach(function(p){
-      if (p.patient_id) byId[p.patient_id] = p;
-      if (p.short_no) byShort[p.short_no] = p;
-    });
-    return R.map(function(r){
+    return resolved.map(function(x){
+      var r = x.r, p = x.p;
       var o = {};
       for (var k in r) o[k] = r[k];
-      var p = r.by_short ? byShort[r.patient_id] : byId[r.patient_id];
-      o.p_id = p ? p.patient_id : '';
-      o.p_name = p ? p.name : '';
+      // a short number shared by two patients cannot be attributed: say so instead
+      // of silently giving the record the last patient's code
+      o.p_id = x.ambiguous ? '' : (p ? p.patient_id : '');
+      o.p_ambiguous = x.ambiguous ? 1 : 0;
+      o.p_name = x.ambiguous ? 'رقم مختصر مكرر' : (p ? p.name : '');
       o.p_gov = p ? (p.governorate || '') : '';
       o.p_nat = p ? natName(p.nationality_id) : '';
       o.p_tumor = p ? p.tumor : '';
       o.p_type = p ? p.type : '';
       o.p_status = p ? p.status_id : '';
+      o.p_disease = p ? (p.disease_id || '') : '';
       var m = p ? pMonth(p) : null;
       o.p_year = m ? String(m.y) : '';
       o.p_ageBand = p ? ageBand(p.age) : '';
@@ -2147,6 +2301,21 @@ function qLoad(){
       return o;
     });
   });
+}
+
+/* One comparable key for a date or a month, whatever the cell really holds:
+   «2024-06-01», «2024-06», «1/6/2024», «٢٠٢٤-٠٦». An empty answer means the
+   value is not a date at all and the comparison must fail, not match everything. */
+function qDateKey(v){
+  var s = String(v === null || v === undefined ? '' : v).trim();
+  s = s.replace(/[\u0660-\u0669]/g, function(d){ return String(d.charCodeAt(0) - 0x0660); });
+  var m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + (m[3] ? '-' + ('0' + m[3]).slice(-2) : '');
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  m = s.match(/^(\d{4})\/(\d{1,2})(?:\/(\d{1,2}))?$/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + (m[3] ? '-' + ('0' + m[3]).slice(-2) : '');
+  return '';
 }
 
 function qMatch(row, filters){
@@ -2162,12 +2331,13 @@ function qMatch(row, filters){
     if (op === 'notempty') { if (v === '') return false; continue; }
     if (op === 'contains') { if (normAr(v).indexOf(normAr(want)) === -1) return false; continue; }
     if (op === 'gt' || op === 'lt') {
-      // parseFloat('2024-06-01') is 2024: a date compared as a number only
-      // compares the year, so ISO date and month fields compare as text
-      var isDate = /^\d{4}-\d{2}(-\d{2})?$/.test(v) && /^\d{4}-\d{2}(-\d{2})?$/.test(want);
-      if (isDate) {
-        var c = String(v).localeCompare(String(want));
-        if (op === 'gt' ? c <= 0 : c >= 0) return false;
+      // a date field is compared as a date, whatever shape the cell has; anything
+      // that is not a date fails the comparison instead of matching everything
+      if (f.dt) {
+        var dv = qDateKey(v), dw = qDateKey(want);
+        if (!dv || !dw) return false;
+        var dc = dv.localeCompare(dw);
+        if (op === 'gt' ? dc <= 0 : dc >= 0) return false;
         continue;
       }
       var a = parseFloat(v), b = parseFloat(want);
@@ -2295,11 +2465,14 @@ function qDrawFilters(){
     var vals = qValueOpts(fl.field);
     var listId = 'ql_' + i;
     var dl = vals.length ? '<datalist id="' + listId + '">' + vals.map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' : '';
+    var fld = qField(fl.field);
+    var dtType = fld && fld.dt && (fl.op === 'gt' || fl.op === 'lt') ? (fld.dt === 'day' ? 'date' : 'month') : '';
     h += '<div class="qrow">' +
       '<select class="qf" data-i="' + i + '">' + opts + '</select>' +
       '<select class="qo" data-i="' + i + '">' + ops + '</select>' +
-      '<input class="qv" data-i="' + i + '" value="' + esc(fl.value) + '" placeholder="القيمة"' +
-        (vals.length ? ' list="' + listId + '"' : '') + '>' +
+      '<input class="qv" data-i="' + i + '"' + (dtType ? ' type="' + dtType + '"' : '') +
+        ' value="' + esc(fl.value) + '" placeholder="' + (dtType ? 'التاريخ' : 'القيمة') + '"' +
+        ((!dtType && vals.length) ? ' list="' + listId + '"' : '') + '>' +
       '<button class="qx" data-i="' + i + '" title="احذف الفلتر">✕</button>' + dl +
       '</div>';
   });
@@ -2310,7 +2483,7 @@ function qDrawFilters(){
     el.onchange = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].field = el.value; qDrawFilters(); };
   });
   Array.prototype.forEach.call(box.querySelectorAll('.qo'), function(el){
-    el.onchange = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].op = el.value; };
+    el.onchange = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].op = el.value; qDrawFilters(); };
   });
   Array.prototype.forEach.call(box.querySelectorAll('.qv'), function(el){
     el.oninput = function(){ var i = +el.getAttribute('data-i'); QSTATE.filters[i].value = el.value; };
@@ -2322,15 +2495,31 @@ function qDrawFilters(){
 
 function qRun(){
   if (!QSTATE.cache) return;
+  // a half-typed date used to compare as a number (1/6/2024 became 1) and match
+  // everything: refuse it out loud instead
+  var bad = null;
+  QSTATE.filters.forEach(function(fl){
+    var f = qField(fl.field);
+    if (!f || !f.dt || (fl.op !== 'gt' && fl.op !== 'lt')) return;
+    // the field now offers a date / month picker, so only that shape is accepted:
+    // «1/6/2024» is 1 June to one person and 6 January to another
+    if (!/^\d{4}-\d{2}(-\d{2})?$/.test(String(fl.value === undefined || fl.value === null ? '' : fl.value).trim())) bad = f.l;
+  });
+  if (bad) { toast('صيغة التاريخ غير صحيحة في «' + bad + '» — اختر التاريخ من الحقل', true); return; }
   var hit = QSTATE.cache.filter(function(r){ return qMatch(r, QSTATE.filters); });
   var groups = QSTATE.g1 ? qGroup(hit, QSTATE.g1, QSTATE.g2) : null;
-  QSTATE.result = { total: hit.length, all: QSTATE.cache.length, rows: hit, groups: groups, base: QSTATE.base };
+  // the filters that produced this result are kept WITH it: the export used to read
+  // whatever the screen showed later, so a name filter could vanish from the file
+  QSTATE.result = { total: hit.length, all: QSTATE.cache.length, rows: hit, groups: groups, base: QSTATE.base,
+                    filters: JSON.parse(JSON.stringify(QSTATE.filters)), g1: QSTATE.g1, g2: QSTATE.g2,
+                    at: new Date().toISOString() };
   qOut();
 }
 
-function qFilterText(){
-  if (!QSTATE.filters.length) return 'بدون فلتر';
-  return QSTATE.filters.map(function(fl){
+function qFilterText(list){
+  var fs = list || QSTATE.filters;
+  if (!fs.length) return 'بدون فلتر';
+  return fs.map(function(fl){
     var op = QOPS.filter(function(o){ return o.v === (fl.op || '='); })[0];
     var opTxt = op ? op.l : 'يساوي';
     if ((fl.op || '=') === 'empty' || fl.op === 'notempty') return qLabel(fl.field) + ' ' + opTxt;
@@ -2343,7 +2532,7 @@ function qOut(){
   var out = $('q_out');
   if (!out) return;
   if (!r) { out.innerHTML = ''; return; }
-  var g1 = QSTATE.g1, g2 = QSTATE.g2;
+  var g1 = r.g1, g2 = r.g2;
   var h = '<div class="card">' +
     '<div class="stattitle">النتيجة</div>' +
     '<div class="statbig">' + r.total.toLocaleString('ar-EG') + '</div>' +
@@ -2390,7 +2579,8 @@ function qOut(){
   if ($('q_del')) $('q_del').onclick = function(){
     var ids = [], names = [];
     (r.rows || []).forEach(function(row){
-      var pid = (QSTATE.base === 'patient') ? row.patient_id : (row.patient_id || row.patient || '');
+      // a record row is keyed to its patient through p_id, not the short number
+      var pid = (QSTATE.base === 'patient') ? row.patient_id : (row.p_id || '');
       if (pid && ids.indexOf(pid) === -1) { ids.push(pid); if (names.length < 5) names.push((row.name || '') + ' — ' + pid); }
     });
     if (!ids.length) { toast('لا يوجد مرضى في النتيجة', true); return; }
@@ -2413,23 +2603,26 @@ function qExport(){
     { name: 'الملخص', rows: [
       ['البند', 'القيمة'],
       ['البيانات', baseLbl],
-      ['الفلاتر', qFilterText()],
-      ['التجميع', (QSTATE.g1 ? qLabel(QSTATE.g1) : 'بدون') + (QSTATE.g2 ? ' × ' + qLabel(QSTATE.g2) : '')],
+      ['الفلاتر', qFilterText(r.filters)],
+      ['التجميع', (r.g1 ? qLabel(r.g1) : 'بدون') + (r.g2 ? ' × ' + qLabel(r.g2) : '')],
       ['عدد النتائج', r.total],
       ['إجمالي البيانات', r.all],
+      ['الصفوف المصدَّرة', Math.min(r.total, 5000) + (r.total > 5000 ? ' (الأولى فقط من ' + r.total + ')' : '')],
       ['التاريخ', new Date().toISOString().slice(0, 16).replace('T', ' ')]
     ] }
   ];
   if (r.groups && r.groups.length) {
-    sheets.push({ name: 'المجموعات', rows: [['المجموعة', QSTATE.g2 ? 'التقسيم' : 'عدد', 'العدد']].concat(
-      r.groups.map(function(g){ return QSTATE.g2 ? [g.a, g.b, g.n] : [g.a, g.n]; })) });
+    sheets.push({ name: 'المجموعات', rows: [['المجموعة', r.g2 ? 'التقسيم' : 'عدد', 'العدد']].concat(
+      r.groups.map(function(g){ return r.g2 ? [g.a, g.b, g.n] : [g.a, g.n]; })) });
   }
   var cols2 = r.base === 'patient'
     ? [['الاسم', 'name'], ['رقم الملف', 'patient_id'], ['الرقم المختصر', 'short_no'], ['السن', 'age'],
        ['المحافظة', 'governorate'], ['الجنسية', 'nationality'], ['الورم', 'tumor'], ['النوع', 'type'],
        ['تصنيف المرض', 'disease_id'], ['الحالة', 'status_id'], ['عدد السجلات', 'recCount']]
     : [['نوع السجل', 'kindLabel'], ['الكود', 'id'], ['التاريخ', 'date'], ['اسم المريض', 'p_name'],
-       ['محافظة المريض', 'p_gov'], ['ورم المريض', 'p_tumor'], ['نوع المريض', 'p_type'], ['حالة المريض', 'p_status']];
+       ['محافظة المريض', 'p_gov'], ['ورم السجل', 'tumor'], ['نوع السجل الفرعي', 'type'], ['المعمل', 'lab'],
+       ['ورم المريض', 'p_tumor'], ['نوع المريض', 'p_type'], ['تصنيف مرض المريض', 'p_disease'],
+       ['حالة المريض', 'p_status']];
   sheets.push({ name: 'القائمة', rows: [cols2.map(function(c){ return c[0]; })].concat(
     r.rows.slice(0, 5000).map(function(row){
       return cols2.map(function(c){
@@ -2483,20 +2676,21 @@ function exportDeid(){
 /* A filter on a name or a file number would put the identity of every row into
    the «de-identified» file itself, so only the shape of the query is written. */
 function deidFilterText(){
-  var ID_FIELDS = { name: 1, patient_id: 1, short_no: 1, p_name: 1, p_id: 1 };
-  var risky = QSTATE.filters.some(function(fl){ return ID_FIELDS[fl.field]; });
+  var ID_FIELDS = { name: 1, patient_id: 1, short_no: 1, p_name: 1, p_id: 1, id: 1 };
+  var risky = (QSTATE.result && QSTATE.result.filters || []).some(function(fl){ return ID_FIELDS[fl.field]; });
   if (risky) return 'محجوبة: الاستعلام فيه فلتر على حقل معرِّف (الاسم أو رقم الملف)';
-  return qFilterText();
+  return qFilterText((QSTATE.result && QSTATE.result.filters) || []);
 }
 
 function writeDeid(r, rows, codes){
-  var out = [];
   var cols = ['كود البحث', 'السن', 'الجنسية', 'المحافظة', 'نوع الورم', 'النوع', 'تصنيف المرض', 'الحالة', 'السجل', 'التاريخ'];
+  var out = [], noCode = 0, ambiguous = 0;
   rows.forEach(function(row){
     var isPat = r.base === 'patient';
     var pid = isPat ? row.patient_id : (row.p_id || '');
+    if (!isPat && row.p_ambiguous) ambiguous++;
     var code = codes[String(pid)] || '';
-    if (!code) return;                       // never fall back to a reversible code
+    if (!code) { noCode++; return; }         // never fall back to a reversible code
     out.push([
       code,
       isPat ? row.age : (row.p_ageBand || ''),
@@ -2504,24 +2698,29 @@ function writeDeid(r, rows, codes){
       isPat ? (row.governorate || '') : (row.p_gov || ''),
       isPat ? (row.tumor || '') : (row.p_tumor || ''),
       isPat ? (row.type || '') : (row.p_type || ''),
-      isPat ? (row.disease_id || '') : '',
+      isPat ? (row.disease_id || '') : (row.p_disease || ''),
       isPat ? (row.status_id || '') : (row.p_status || ''),
       isPat ? '' : (row.kindLabel || row.kind || ''),
       isPat ? (row.registered_on || '') : (row.date || '')
     ]);
   });
+  // the rows are put in code order: written in the same order as the normal export,
+  // anyone holding both files could match them line by line and read every name
+  out.sort(function(a, b){ return String(a[0]).localeCompare(String(b[0])); });
   var sheets = [
     { name: 'منزوع الهوية', rows: [
       ['سجل المرضى — نسخة بحثية منزوعة الهوية'],
       ['المرجع', 'بدون اسم وبدون رقم ملف؛ كل مريض له كود بحث ثابت'],
       ['الفلاتر', deidFilterText()],
       ['عدد الصفوف', out.length],
+      ['صفوف بلا كود (لم تُصدَّر)', noCode],
+      ['سجلات برقم مختصر مكرر (لم تُربط بمريض)', ambiguous],
       ['التاريخ', new Date().toISOString().slice(0, 10)]
     ] },
     { name: 'البيانات', rows: [cols].concat(out) }
   ];
   downloadBlob(buildXlsx(sheets), 'registry-deidentified-' + new Date().toISOString().slice(0, 10) + '.xlsx');
-  toast('تم تصدير نسخة منزوعة الهوية · ' + out.length + ' صف');
+  toast('تم تصدير نسخة منزوعة الهوية · ' + out.length + ' صف' + (noCode ? ' · ' + noCode + ' بلا كود' : ''));
 }
 
 function qSaved(){
@@ -3001,7 +3200,8 @@ function boot(){
   call('bootstrap', {}).then(function(d){
     STATE.codes = d.codes || {}; STATE.nationalities = d.nationalities || [];
     STATE.counts = d.counts || {}; STATE.next = d.next || {};
-    try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next })); } catch (e) {}
+    STATE.shared_code = d.shared_code !== false;
+    try { localStorage.setItem('pr_boot', JSON.stringify({ codes: STATE.codes, nationalities: STATE.nationalities, counts: STATE.counts, next: STATE.next, shared_code: STATE.shared_code })); } catch (e) {}
     renderHome();
     updateQueueBadge();
     syncQueue().then(function(){ if (dbStale(6)) syncAll(); });
@@ -3020,6 +3220,7 @@ function offlineBoot(){
   if (cached) {
     STATE.codes = cached.codes || {}; STATE.nationalities = cached.nationalities || [];
     STATE.counts = cached.counts || {}; STATE.next = cached.next || {};
+    STATE.shared_code = cached.shared_code !== false;
   }
   Promise.all([LDB.all('patients'), LDB.all('records')]).then(function(r){
     if (!r[0].length && !cached) { renderGate(); return; }
@@ -3057,6 +3258,11 @@ window.addEventListener('offline', function(){
   showNetWarn();
   toast('لا يوجد إنترنت: سيُحفظ العمل على الجهاز', true);
 });
+/* a queued entry retries by itself every minute: the old build waited for the
+   user to press something, so a phone that reconnected stayed unsynced */
+setInterval(function(){
+  if (readQueue().length && online() && !SYNCING) syncQueue().catch(function(){});
+}, 60000);
 /* some environments change the connection without firing the event */
 setInterval(function(){
   var el = document.getElementById('netwarn');
